@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "466254855100",
+    "project_id": "khadvanthali",
+    "storage_bucket": "khadvanthali.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:466254855100:android:0c82dbca99e042973409b9",
+        "android_client_info": {
+          "package_name": "com.example.gam"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyABJodWXaI4NZsV2W1Ka1xZjy-6lPqLHcg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

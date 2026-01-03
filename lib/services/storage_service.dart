@@ -1,0 +1,110 @@
+import 'dart:typed_data';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:uuid/uuid.dart';
+import '../config/supabase_config.dart';
+import '../config/app_constants.dart';
+
+/// Storage service for file uploads
+class StorageService {
+  final SupabaseClient _client = SupabaseConfig.client;
+  final Uuid _uuid = const Uuid();
+
+  /// Upload profile image
+  Future<String> uploadProfileImage(
+      Uint8List fileBytes, String fileName) async {
+    return _uploadFile(
+      bucketName: AppConstants.profileImagesBucket,
+      fileBytes: fileBytes,
+      fileName: fileName,
+      folder: SupabaseConfig.currentUserId!,
+    );
+  }
+
+  /// Upload chat image
+  Future<String> uploadChatImage(Uint8List fileBytes, String fileName) async {
+    return _uploadFile(
+      bucketName: AppConstants.chatImagesBucket,
+      fileBytes: fileBytes,
+      fileName: fileName,
+      folder: SupabaseConfig.currentUserId!,
+    );
+  }
+
+  /// Upload advertisement image
+  Future<String> uploadAdvertisementImage(
+      Uint8List fileBytes, String fileName) async {
+    return _uploadFile(
+      bucketName: AppConstants.advertisementsBucket,
+      fileBytes: fileBytes,
+      fileName: fileName,
+      folder: SupabaseConfig.currentUserId!,
+    );
+  }
+
+  /// Upload form file
+  Future<String> uploadFormFile(Uint8List fileBytes, String fileName) async {
+    return _uploadFile(
+      bucketName: AppConstants.formUploadsBucket,
+      fileBytes: fileBytes,
+      fileName: fileName,
+      folder: SupabaseConfig.currentUserId!,
+    );
+  }
+
+  /// Generic file upload
+  Future<String> _uploadFile({
+    required String bucketName,
+    required Uint8List fileBytes,
+    required String fileName,
+    required String folder,
+  }) async {
+    try {
+      // Generate unique filename
+      final extension = fileName.split('.').last;
+      final uniqueFileName = '${_uuid.v4()}.$extension';
+      final path = '$folder/$uniqueFileName';
+
+      // Upload file
+      await _client.storage.from(bucketName).uploadBinary(
+            path,
+            fileBytes,
+            fileOptions: FileOptions(
+              upsert: false,
+              contentType: _getContentType(extension),
+            ),
+          );
+
+      // Get public URL
+      final url = _client.storage.from(bucketName).getPublicUrl(path);
+      return url;
+    } catch (e) {
+      throw Exception('Failed to upload file: $e');
+    }
+  }
+
+  /// Delete file from storage
+  Future<void> deleteFile(String bucketName, String path) async {
+    try {
+      await _client.storage.from(bucketName).remove([path]);
+    } catch (e) {
+      throw Exception('Failed to delete file: $e');
+    }
+  }
+
+  /// Get content type from extension
+  String _getContentType(String extension) {
+    switch (extension.toLowerCase()) {
+      case 'jpg':
+      case 'jpeg':
+        return 'image/jpeg';
+      case 'png':
+        return 'image/png';
+      case 'webp':
+        return 'image/webp';
+      case 'pdf':
+        return 'application/pdf';
+      default:
+        return 'application/octet-stream';
+    }
+  }
+}
