@@ -1,7 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../config/supabase_config.dart';
 import '../models/approval_request_model.dart';
-import '../models/user_model.dart';
+import 'package:flutter/foundation.dart';
 
 /// Approval request management service
 class ApprovalService {
@@ -10,19 +10,40 @@ class ApprovalService {
   /// Get all pending approval requests
   Future<List<ApprovalRequestModel>> getPendingApprovals() async {
     try {
+      debugPrint('📋 Fetching pending approvals...');
       final data = await _client
           .from('approval_requests')
           .select('''
             *,
-            users!approval_requests_user_id_fkey(*)
+            users!approval_requests_user_id_fkey(
+              id,
+              email,
+              full_name,
+              profile_image_url
+            )
           ''')
           .eq('status', 'pending')
           .order('created_at', ascending: true);
 
-      return (data as List)
-          .map((json) => ApprovalRequestModel.fromJson(json))
-          .toList();
-    } catch (e) {
+      debugPrint(
+        '✅ Pending approvals fetched: ${(data as List).length} records',
+      );
+
+      final results = (data as List).map((json) {
+        try {
+          return ApprovalRequestModel.fromJson(json);
+        } catch (e, stackTrace) {
+          debugPrint('❌ Error parsing approval request: $e');
+          debugPrint('Stack trace: $stackTrace');
+          debugPrint('JSON data: $json');
+          rethrow;
+        }
+      }).toList();
+
+      return results;
+    } catch (e, stackTrace) {
+      debugPrint('❌ Failed to get pending approvals: $e');
+      debugPrint('Stack trace: $stackTrace');
       throw Exception('Failed to get pending approvals: $e');
     }
   }
@@ -104,21 +125,48 @@ class ApprovalService {
     int limit = 50,
   }) async {
     try {
+      debugPrint('📜 Fetching approval history (limit: $limit)...');
       final data = await _client
           .from('approval_requests')
           .select('''
             *,
-            users!approval_requests_user_id_fkey(*),
-            reviewer:users!approval_requests_reviewer_id_fkey(*)
+            users!approval_requests_user_id_fkey(
+              id,
+              email,
+              full_name,
+              profile_image_url
+            ),
+            reviewer:users!reviewer_id(
+              id,
+              email,
+              full_name
+            )
           ''')
-          .filter('status', 'in', ['approved', 'rejected'])
-          .order('reviewed_at', ascending: false)
+          .inFilter('status', ['approved', 'rejected'])
+          .order('created_at', ascending: false)
           .limit(limit);
 
-      return (data as List)
-          .map((json) => ApprovalRequestModel.fromJson(json))
-          .toList();
-    } catch (e) {
+      debugPrint(
+        '✅ Approval history fetched: ${(data as List).length} records',
+      );
+      debugPrint('Raw data: $data');
+
+      final results = (data as List).map((json) {
+        try {
+          return ApprovalRequestModel.fromJson(json);
+        } catch (e, stackTrace) {
+          debugPrint('❌ Error parsing approval history record: $e');
+          debugPrint('Stack trace: $stackTrace');
+          debugPrint('JSON data: $json');
+          rethrow;
+        }
+      }).toList();
+
+      debugPrint('✅ Successfully parsed ${results.length} history records');
+      return results;
+    } catch (e, stackTrace) {
+      debugPrint('❌ Failed to get approval history: $e');
+      debugPrint('Stack trace: $stackTrace');
       throw Exception('Failed to get approval history: $e');
     }
   }
@@ -126,6 +174,8 @@ class ApprovalService {
   /// Get approval statistics
   Future<Map<String, int>> getApprovalStats() async {
     try {
+      debugPrint('📊 Fetching approval statistics...');
+
       final pending = await _client
           .from('approval_requests')
           .count(CountOption.exact)
@@ -141,8 +191,16 @@ class ApprovalService {
           .count(CountOption.exact)
           .eq('status', 'rejected');
 
-      return {'pending': pending, 'approved': approved, 'rejected': rejected};
-    } catch (e) {
+      final stats = {
+        'pending': pending,
+        'approved': approved,
+        'rejected': rejected,
+      };
+      debugPrint('✅ Stats: $stats');
+      return stats;
+    } catch (e, stackTrace) {
+      debugPrint('❌ Failed to get approval statistics: $e');
+      debugPrint('Stack trace: $stackTrace');
       throw Exception('Failed to get approval statistics: $e');
     }
   }

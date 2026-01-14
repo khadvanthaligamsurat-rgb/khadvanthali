@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'providers/auth_provider.dart';
-import 'providers/family_provider.dart';
+import 'services/family_service.dart';
 import 'screens/auth/login_screen.dart';
 import 'screens/auth/pending_approval_screen.dart';
 import 'screens/auth/rejected_screen.dart';
 import 'screens/family/family_head_form_screen.dart';
+import 'screens/family/family_members_setup_screen.dart';
 import 'screens/dashboard/main_dashboard_screen.dart';
 import 'config/theme.dart';
 
@@ -25,7 +26,7 @@ class MyApp extends StatelessWidget {
   }
 }
 
-/// Authentication gate - routes based on auth state
+// Authentication gate - routes based on auth state
 class AuthGate extends StatelessWidget {
   const AuthGate({super.key});
 
@@ -36,9 +37,7 @@ class AuthGate extends StatelessWidget {
         // Loading state
         if (authProvider.isLoading) {
           return const Scaffold(
-            body: Center(
-              child: CircularProgressIndicator(),
-            ),
+            body: Center(child: CircularProgressIndicator()),
           );
         }
 
@@ -61,12 +60,73 @@ class AuthGate extends StatelessWidget {
 
         // Check if needs family head registration
         if (user.needsFamilyHeadRegistration) {
-          return const FamilyHeadFormScreen();
+          return FutureBuilder<bool>(
+            // Use service directly to avoid side effects during build
+            future: _checkFamilyExists(user.id),
+            builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return const Scaffold(
+                  body: Center(child: CircularProgressIndicator()),
+                );
+              }
+
+              final familyExists = snapshot.data ?? false;
+
+              // If family data exists, user has already registered - go to dashboard
+              if (familyExists) {
+                return const MainDashboardScreen();
+              }
+
+              // No family data - show registration form
+              return const FamilyHeadFormScreen();
+            },
+          );
+        }
+
+        // If user is a family head, check if they have added any family members
+        if (user.isFamilyHead == true) {
+          return FutureBuilder<int>(
+            // Use service directly to avoid side effects during build
+            future: _checkFamilyMembersCount(user.id),
+            builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return const Scaffold(
+                  body: Center(child: CircularProgressIndicator()),
+                );
+              }
+
+              final memberCount = snapshot.data ?? 0;
+
+              // If only head exists (or no one), prompt to add family members
+              // We check <= 1 because the head is now added as a member automatically
+              if (memberCount <= 1) {
+                return const FamilyMembersSetupScreen();
+              }
+
+              // Has members or something went wrong - go to dashboard
+              return const MainDashboardScreen();
+            },
+          );
         }
 
         // Approved - show dashboard
         return const MainDashboardScreen();
       },
     );
+  }
+
+  Future<bool> _checkFamilyExists(String userId) async {
+    final service = FamilyService();
+    final family = await service.getFamilyByUserId(userId);
+    return family != null;
+  }
+
+  Future<int> _checkFamilyMembersCount(String userId) async {
+    final service = FamilyService();
+    final family = await service.getFamilyByUserId(userId);
+    if (family == null) return 0;
+
+    final members = await service.getFamilyMembers(family.userId);
+    return members.length;
   }
 }

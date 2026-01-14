@@ -21,41 +21,71 @@ class AuthService {
   /// Sign in with Google
   Future<UserModel?> signInWithGoogle() async {
     try {
-      // Trigger Google Sign-In
-      final GoogleSignInAccount? googleUser = await _googleSignIn.signIn();
-      if (googleUser == null) {
-        throw Exception('Google sign-in cancelled');
+      if (kIsWeb) {
+        // Web: Use Supabase OAuth
+        // Don't specify redirectTo - Supabase will use the Site URL configured in dashboard
+        // This ensures correct redirect in both development and production
+        final bool result = await _client.auth.signInWithOAuth(
+          OAuthProvider.google,
+        );
+
+        if (!result) {
+          throw Exception('Failed to initiate Google sign-in');
+        }
+
+        // OAuth will handle redirect, return null
+        // User data will be loaded by auth state listener after redirect
+        return null;
+      } else {
+        // Mobile: Use google_sign_in package (works perfectly on mobile)
+        final GoogleSignInAccount? googleUser = await _googleSignIn.signIn();
+        if (googleUser == null) {
+          throw Exception('Google sign-in cancelled');
+        }
+
+        // Get authentication tokens
+        final GoogleSignInAuthentication googleAuth =
+            await googleUser.authentication;
+        final String? accessToken = googleAuth.accessToken;
+        final String? idToken = googleAuth.idToken;
+
+        if (idToken == null) {
+          throw Exception('Failed to get Google ID token');
+        }
+
+        // Sign in to Supabase with Google ID token
+        final AuthResponse response = await _client.auth.signInWithIdToken(
+          provider: OAuthProvider.google,
+          idToken: idToken,
+          accessToken: accessToken,
+        );
+
+        if (response.user == null) {
+          throw Exception('Failed to sign in to Supabase');
+        }
+
+        // Fetch or create user data from database
+        return await _ensureUserExists(response.user!);
       }
-
-      // Get authentication
-      final GoogleSignInAuthentication googleAuth =
-          await googleUser.authentication;
-      final String? accessToken = googleAuth.accessToken;
-      final String? idToken = googleAuth.idToken;
-
-      if (accessToken == null || idToken == null) {
-        throw Exception('Failed to get Google tokens');
+    } on AuthException catch (e) {
+      // Handle Supabase-specific auth errors
+      if (kIsWeb) {
+        if (e.message.toLowerCase().contains('popup')) {
+          throw Exception(
+            'Popup blocked. Please allow popups for this site and try again.',
+          );
+        } else if (e.message.toLowerCase().contains('storage') ||
+            e.message.toLowerCase().contains('cookie')) {
+          throw Exception(
+            'Cookies are disabled. Please enable cookies in your browser settings and try again.',
+          );
+        } else if (e.message.toLowerCase().contains('network')) {
+          throw Exception(
+            'Network error. Please check your internet connection and try again.',
+          );
+        }
       }
-
-      // Sign in to Supabase with Google
-      final AuthResponse response = await _client.auth.signInWithIdToken(
-        provider: OAuthProvider.google,
-        idToken: idToken,
-        accessToken: accessToken,
-      );
-
-      if (response.user == null) {
-        throw Exception('Failed to sign in');
-      }
-
-      // Fetch user data from database
-      final userData = await _client
-          .from('users')
-          .select()
-          .eq('id', response.user!.id)
-          .single();
-
-      return UserModel.fromJson(userData);
+      throw Exception('Authentication failed: ${e.message}');
     } catch (e) {
       // Provide more specific error messages for common issues
       if (e.toString().contains('redirect_uri_mismatch')) {
@@ -65,8 +95,110 @@ class AuthService {
         );
       } else if (e.toString().contains('popup_closed_by_user')) {
         throw Exception('Google sign-in cancelled by user');
+      } else if (e.toString().contains('Database error saving new user')) {
+        throw Exception(
+          'Database error: Failed to create user account. '
+          'Please contact support if this persists.',
+        );
       }
       throw Exception('Google sign-in failed: $e');
+    }
+  }
+
+  /// Ensure user exists in database, create if missing (fallback for trigger failure)
+  Future<UserModel> _ensureUserExists(User authUser) async {
+    try {
+      // Try to fetch existing user with retry
+      for (int attempt = 0; attempt < 3; attempt++) {
+        try {
+          final response = await _client
+              .from('users')
+              .select()
+              .eq('id', authUser.id)
+              .maybeSingle();
+
+          if (response != null) {
+            return UserModel.fromJson(response);
+          }
+
+          // User doesn't exist yet, wait a bit for trigger to complete
+          if (attempt < 2) {
+            await Future.delayed(Duration(milliseconds: 500 * (attempt + 1)));
+            continue;
+          }
+        } catch (e) {
+          if (attempt < 2) {
+            await Future.delayed(Duration(milliseconds: 500 * (attempt + 1)));
+            continue;
+          }
+          rethrow;
+        }
+      }
+
+      // After retries, user still doesn't exist - trigger failed, create manually
+      if (authUser.email == null || authUser.email!.isEmpty) {
+        throw Exception(
+          'Cannot create user account: email is required. '
+          'Please ensure your Google account has a verified email address.',
+        );
+      }
+
+      // Create user record manually as fallback
+      final newUserData = {
+        'id': authUser.id,
+        'email': authUser.email!,
+        'role': 'user',
+        'status': 'pending',
+        'created_at': DateTime.now().toIso8601String(),
+        'updated_at': DateTime.now().toIso8601String(),
+      };
+
+      try {
+        final insertResponse = await _client
+            .from('users')
+            .insert(newUserData)
+            .select()
+            .single();
+
+        // Also create approval request
+        try {
+          await _client.from('approval_requests').insert({
+            'user_id': authUser.id,
+            'status': 'pending',
+            'requested_at': DateTime.now().toIso8601String(),
+          });
+        } catch (approvalError) {
+          // Non-critical, continue
+        }
+
+        return UserModel.fromJson(insertResponse);
+      } on PostgrestException catch (e) {
+        // Handle specific database errors
+        if (e.code == '23505') {
+          // Duplicate key - user was created by trigger after all
+          final response = await _client
+              .from('users')
+              .select()
+              .eq('id', authUser.id)
+              .single();
+          return UserModel.fromJson(response);
+        } else if (e.code == '42501') {
+          // Permission denied
+          throw Exception(
+            'Database permission error. Please contact support. '
+            'The database trigger may need to be fixed.',
+          );
+        }
+        throw Exception(
+          'Failed to create user account in database. '
+          'Error: ${e.message}. Please try again or contact support.',
+        );
+      }
+    } catch (e) {
+      if (e is Exception) {
+        rethrow;
+      }
+      throw Exception('Failed to verify user account: $e');
     }
   }
 
@@ -96,6 +228,16 @@ class AuthService {
     } catch (e) {
       return null;
     }
+  }
+
+  /// Ensure user exists after OAuth redirect (public method for auth state listener)
+  Future<UserModel> ensureUserExistsAfterOAuth(User authUser) async {
+    return await _ensureUserExists(authUser);
+  }
+
+  /// Get current authenticated user from Supabase (without database lookup)
+  User? getCurrentAuthUser() {
+    return _client.auth.currentUser;
   }
 
   /// Update last login timestamp

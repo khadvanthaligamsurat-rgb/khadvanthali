@@ -84,6 +84,13 @@ class GroupProvider with ChangeNotifier {
     }
   }
 
+  /// Set user groups directly (for custom filtering)
+  void setUserGroups(List<GroupModel> groups) {
+    _userGroups = groups;
+    _isLoading = false;
+    notifyListeners();
+  }
+
   /// Select a group
   Future<void> selectGroup(String groupId) async {
     _error = null;
@@ -97,8 +104,7 @@ class GroupProvider with ChangeNotifier {
   }
 
   /// Update group
-  Future<bool> updateGroup(
-      String groupId, Map<String, dynamic> updates) async {
+  Future<bool> updateGroup(String groupId, Map<String, dynamic> updates) async {
     _error = null;
     try {
       await _groupService.updateGroup(groupId, updates);
@@ -183,8 +189,7 @@ class GroupProvider with ChangeNotifier {
   }) async {
     _error = null;
     try {
-      await _groupService.removeUserFromGroup(
-          groupId: groupId, userId: userId);
+      await _groupService.removeUserFromGroup(groupId: groupId, userId: userId);
 
       // Refresh group members if viewing this group
       if (_selectedGroup?.id == groupId) {

@@ -11,8 +11,17 @@ class AppConstants {
       'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB0eGp5aWd1ZnFmb2RodWpnc3VlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjczNDM1ODgsImV4cCI6MjA4MjkxOTU4OH0.M541DjeyAKQyYquKU2O4q2i7tSMHM_oRCk-5QqzspO8';
 
   // Google OAuth Configuration
-  // TODO: Replace with your actual Google Client ID (for web)
-  static const String googleClientId = '503324263072-tkniqh5nd7h554fb8a05oeo8meefnm4u.apps.googleusercontent.com';
+  // Web Client ID from Google Cloud Console
+  static const String googleClientId =
+      '503324263072-tkniqh5nd7h554fb8a05oeo8meefnm4u.apps.googleusercontent.com';
+
+  // Web App Configuration
+  static const String productionWebUrl = 'https://khadvanthali.web.app';
+
+  // Supabase OAuth Callback URL
+  // This URL must be registered in Google Cloud Console under "Authorized redirect URIs"
+  static const String supabaseCallbackUrl =
+      'https://ptxjyigufqfodhujgsue.supabase.co/auth/v1/callback';
 
   // Storage Bucket Names
   static const String profileImagesBucket = 'profile-images';
@@ -30,6 +39,13 @@ class AppConstants {
     'jpeg',
     'png',
     'webp',
+  ];
+  static const List<String> allowedVideoExtensions = [
+    'mp4',
+    'mov',
+    'avi',
+    'mkv',
+    'webm',
   ];
   static const List<String> allowedDocumentExtensions = ['pdf'];
 

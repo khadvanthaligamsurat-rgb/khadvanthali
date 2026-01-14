@@ -28,11 +28,15 @@ class _FamilyManagementScreenState extends State<FamilyManagementScreen> {
 
     // Load family members if family head
     if (familyProvider.currentFamily != null) {
-      await familyProvider.loadFamilyMembers(familyProvider.currentFamily!.id);
+      await familyProvider.loadFamilyMembers(
+        familyProvider.currentFamily!.userId,
+      );
     }
   }
 
   Future<void> _deleteMember(String memberId) async {
+    final familyProvider = context.read<FamilyProvider>();
+
     final confirm = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -56,7 +60,6 @@ class _FamilyManagementScreenState extends State<FamilyManagementScreen> {
 
     if (confirm != true) return;
 
-    final familyProvider = context.read<FamilyProvider>();
     final success = await familyProvider.deleteFamilyMember(memberId);
 
     if (!mounted) return;
@@ -160,8 +163,9 @@ class _FamilyManagementScreenState extends State<FamilyManagementScreen> {
                         await Navigator.push(
                           context,
                           MaterialPageRoute(
-                            builder: (context) =>
-                                AddFamilyMemberScreen(familyHeadId: family.id),
+                            builder: (context) => AddFamilyMemberScreen(
+                              familyHeadId: family.userId,
+                            ),
                           ),
                         );
                         _loadData();
@@ -196,9 +200,43 @@ class _FamilyManagementScreenState extends State<FamilyManagementScreen> {
                           ],
                         ),
                         isThreeLine: true,
-                        trailing: IconButton(
-                          icon: const Icon(Icons.delete, color: Colors.red),
-                          onPressed: () => _deleteMember(member.id),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (member.relationship != 'Self') ...[
+                              IconButton(
+                                icon: const Icon(
+                                  Icons.edit,
+                                  color: Colors.blue,
+                                ),
+                                onPressed: () async {
+                                  await Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (context) =>
+                                          AddFamilyMemberScreen(
+                                            familyHeadId: family.userId,
+                                            memberToEdit: member.toJson(),
+                                          ),
+                                    ),
+                                  );
+                                  _loadData();
+                                },
+                              ),
+                              IconButton(
+                                icon: const Icon(
+                                  Icons.delete,
+                                  color: Colors.red,
+                                ),
+                                onPressed: () => _deleteMember(member.id),
+                              ),
+                            ] else
+                              const Chip(
+                                label: Text('Head'),
+                                backgroundColor: Colors.blue,
+                                labelStyle: TextStyle(color: Colors.white),
+                              ),
+                          ],
                         ),
                       ),
                     ),

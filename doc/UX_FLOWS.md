@@ -31,45 +31,64 @@
       │ No      │ Yes
       ▼         ▼
 ┌────────┐  ┌──────────┐
-│ Create │  │  Load    │
-│ User   │  │  User    │
-│Record  │  │  Data    │
+│ Trigger│  │  Load    │
+│ Checks │  │  User    │
+│ Email  │  │  Data    │
 └────┬───┘  └────┬─────┘
      │           │
-     └─────┬─────┘
-           ▼
-    ┌──────────────┐
-    │ Check Status │
-    └──┬──────┬────┘
-       │      │
+     ▼           │
+┌──────────────┐ │
+│ Email in     │ │
+│ family_      │ │
+│ members?     │ │
+└──┬──────┬────┘ │
+   │ No   │ Yes  │
+   │      │      │
+   ▼      ▼      │
+┌──────┐┌──────┐ │
+│Create││Auto  │ │
+│User  ││Approve│ │
+│Pend- ││+ Link│ │
+│ing   ││Family│ │
+└──┬───┘└──┬───┘ │
+   │       │     │
+   └───┬───┴─────┘
+       │
+       ▼
+┌──────────────┐
+│ Check Status │
+└──┬──────┬────┘
+   │      │
 Pending│Approved│Rejected
-       │      │      │
-       ▼      ▼      ▼
-    ┌────┐┌─────┐┌────────┐
-    │Wait││Check││Blocked │
-    │For ││Fam  ││Screen  │
-    │App ││Head ││+ Logout│
-    │    ││Form │└────────┘
-    └────┘└──┬──┘
-              │
-         Needs Form?
-         ┌────┴────┐
-        Yes       No
-         │         │
-         ▼         ▼
-    ┌────────┐┌─────────┐
-    │Family  ││Dashboard│
-    │Head    ││(Home)   │
-    │Form    │└─────────┘
-    └───┬────┘
-        │
-   Submit Form
-        │
-        ▼
-    ┌─────────┐
-    │Dashboard│
-    │(Home)   │
-    └─────────┘
+   │      │      │
+   ▼      ▼      ▼
+┌────┐┌─────┐┌────────┐
+│Wait││Check││Blocked │
+│For ││Needs││Screen  │
+│App ││Form?││+ Logout│
+│    │└──┬──┘└────────┘
+└────┘   │
+         ▼
+    ┌────────────┐
+    │Is Family   │
+    │Member?     │
+    └──┬────┬────┘
+      No   Yes
+       │    │
+       ▼    ▼
+   ┌────┐┌──────┐
+   │Fam ││Direct│
+   │Head││Dash- │
+   │Form││board │
+   └─┬──┘└──────┘
+     │
+Submit│
+     │
+     ▼
+┌─────────┐
+│Dashboard│
+│(Home)   │
+└─────────┘
 ```
 
 ---
@@ -326,9 +345,9 @@ Approve   Reject
            │
            ▼
 ┌──────────────────────┐
-│ Check:               │
-│ family_members       │
-│ table for email      │
+│ Trigger Checks:      │
+│ Email in             │
+│ family_members?      │
 └──────┬───────────────┘
        │
    Found?
@@ -337,18 +356,21 @@ Approve   Reject
    │        │
    ▼        ▼
 ┌──────┐ ┌────────┐
-│Link  │ │Regular │
-│user_ │ │New User│
-│id to │ │Flow    │
-│member│ │(Pending│
-│record│ │Approval│
-└──┬───┘ └────────┘
+│Auto  │ │Regular │
+│Appro-│ │New User│
+│ve +  │ │Flow    │
+│Link  │ │(Pending│
+│user_ │ │Approval│
+│id    │ └────────┘
+└──┬───┘
    │
    ▼
 ┌──────────────────────┐
 │ Set:                 │
-│ family_head_id       │
-│ from member record   │
+│ - status='approved'  │
+│ - family_head_id     │
+│ - Link user_id to    │
+│   family_member      │
 └──────────┬───────────┘
            │
       Skip Form
@@ -357,6 +379,7 @@ Approve   Reject
 ┌──────────────────────┐
 │ Direct Access to     │
 │ Dashboard            │
+│ (No approval needed) │
 └──────────────────────┘
 ```
 

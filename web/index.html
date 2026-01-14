@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html>
+
 <head>
   <!--
     If you are serving your web app in a path other than the root, change the
@@ -27,16 +28,22 @@
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
 
   <!-- Favicon -->
-  <link rel="icon" type="image/png" href="favicon.png"/>
+  <link rel="icon" type="image/png" href="favicon.png" />
 
   <title>gam</title>
   <link rel="manifest" href="manifest.json">
 
+  <!-- Google API Platform Library (required for google_sign_in package) -->
+  <script src="https://apis.google.com/js/platform.js" async defer></script>
+
   <!-- Google Identity Services SDK for Google Sign-In -->
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <meta name="google-signin-client_id" content="503324263072-tkniqh5nd7h554fb8a05oeo8meefnm4u.apps.googleusercontent.com">
+  <meta name="google-signin-client_id"
+    content="503324263072-tkniqh5nd7h554fb8a05oeo8meefnm4u.apps.googleusercontent.com">
 </head>
+
 <body>
   <script src="flutter_bootstrap.js" async></script>
 </body>
+
 </html>

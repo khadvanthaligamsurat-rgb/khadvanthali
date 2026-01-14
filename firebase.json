@@ -1,1 +1,65 @@
-{"flutter":{"platforms":{"android":{"default":{"projectId":"khadvanthali","appId":"1:466254855100:android:0c82dbca99e042973409b9","fileOutput":"android/app/google-services.json"}},"ios":{"default":{"projectId":"khadvanthali","appId":"1:466254855100:ios:f53338dd717af6403409b9","uploadDebugSymbols":false,"fileOutput":"ios/Runner/GoogleService-Info.plist"}},"dart":{"lib/firebase_options.dart":{"projectId":"khadvanthali","configurations":{"android":"1:466254855100:android:0c82dbca99e042973409b9","ios":"1:466254855100:ios:f53338dd717af6403409b9","web":"1:466254855100:web:d40540c97fa73d143409b9"}}}}}}
+{
+    "flutter": {
+        "platforms": {
+            "android": {
+                "default": {
+                    "projectId": "khadvanthali",
+                    "appId": "1:466254855100:android:0c82dbca99e042973409b9",
+                    "fileOutput": "android/app/google-services.json"
+                }
+            },
+            "ios": {
+                "default": {
+                    "projectId": "khadvanthali",
+                    "appId": "1:466254855100:ios:f53338dd717af6403409b9",
+                    "uploadDebugSymbols": false,
+                    "fileOutput": "ios/Runner/GoogleService-Info.plist"
+                }
+            },
+            "dart": {
+                "lib/firebase_options.dart": {
+                    "projectId": "khadvanthali",
+                    "configurations": {
+                        "android": "1:466254855100:android:0c82dbca99e042973409b9",
+                        "ios": "1:466254855100:ios:f53338dd717af6403409b9",
+                        "web": "1:466254855100:web:d40540c97fa73d143409b9"
+                    }
+                }
+            }
+        }
+    },
+    "hosting": {
+        "public": "build/web",
+        "ignore": [
+            "firebase.json",
+            "**/.*",
+            "**/node_modules/**"
+        ],
+        "rewrites": [
+            {
+                "source": "**",
+                "destination": "/index.html"
+            }
+        ],
+        "headers": [
+            {
+                "source": "**/*.@(jpg|jpeg|gif|png|svg|webp)",
+                "headers": [
+                    {
+                        "key": "Cache-Control",
+                        "value": "max-age=7200"
+                    }
+                ]
+            },
+            {
+                "source": "**/*.@(js|css)",
+                "headers": [
+                    {
+                        "key": "Cache-Control",
+                        "value": "max-age=3600"
+                    }
+                ]
+            }
+        ]
+    }
+}

@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/group_provider.dart';
-import '../../services/message_service.dart';
+import '../../services/group_service.dart';
 import 'group_chat_screen.dart';
 import 'create_group_screen.dart';
 
@@ -15,16 +15,26 @@ class GroupsListScreen extends StatefulWidget {
 }
 
 class _GroupsListScreenState extends State<GroupsListScreen> {
+  final _groupService = GroupService();
+
   @override
   void initState() {
     super.initState();
-    _loadGroups();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _loadGroups();
+    });
   }
 
   Future<void> _loadGroups() async {
     final authProvider = context.read<AuthProvider>();
     final groupProvider = context.read<GroupProvider>();
-    await groupProvider.loadUserGroups(authProvider.currentUser!.id);
+
+    // Use getUserAccessibleGroups to filter by visibility
+    final groups = await _groupService.getUserAccessibleGroups(
+      authProvider.currentUser!.id,
+    );
+
+    groupProvider.setUserGroups(groups);
   }
 
   @override
@@ -83,9 +93,9 @@ class _GroupsListScreenState extends State<GroupsListScreen> {
                     ),
                     title: Row(
                       children: [
-                        Text(group.name),
-                        if (group.isDefault) ...[
-                          const SizedBox(width: 8),
+                        Flexible(child: Text(group.name)),
+                        const SizedBox(width: 8),
+                        if (group.isDefault)
                           const Chip(
                             label: Text(
                               'Default',
@@ -95,7 +105,17 @@ class _GroupsListScreenState extends State<GroupsListScreen> {
                             materialTapTargetSize:
                                 MaterialTapTargetSize.shrinkWrap,
                           ),
-                        ],
+                        if (group.isLimited)
+                          Chip(
+                            label: const Text(
+                              'Limited',
+                              style: TextStyle(fontSize: 10),
+                            ),
+                            backgroundColor: Colors.orange[100],
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                            materialTapTargetSize:
+                                MaterialTapTargetSize.shrinkWrap,
+                          ),
                       ],
                     ),
                     subtitle: group.description != null

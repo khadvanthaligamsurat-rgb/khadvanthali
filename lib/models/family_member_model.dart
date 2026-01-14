@@ -56,6 +56,7 @@ class FamilyMemberModel {
 
   Map<String, dynamic> toJson() {
     return {
+      'id': id,
       'family_head_id': familyHeadId,
       'user_id': userId,
       'email': email,

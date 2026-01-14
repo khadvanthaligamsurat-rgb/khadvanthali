@@ -11,6 +11,8 @@ class UserModel {
   final DateTime createdAt;
   final DateTime updatedAt;
   final DateTime? lastLoginAt;
+  final String? fullName;
+  final String? profileImageUrl;
 
   UserModel({
     required this.id,
@@ -22,6 +24,8 @@ class UserModel {
     required this.createdAt,
     required this.updatedAt,
     this.lastLoginAt,
+    this.fullName,
+    this.profileImageUrl,
   });
 
   /// Create from JSON
@@ -38,6 +42,8 @@ class UserModel {
       lastLoginAt: json['last_login_at'] != null
           ? DateTime.parse(json['last_login_at'] as String)
           : null,
+      fullName: json['full_name'] as String?,
+      profileImageUrl: json['profile_image_url'] as String?,
     );
   }
 
@@ -53,6 +59,8 @@ class UserModel {
       'created_at': createdAt.toIso8601String(),
       'updated_at': updatedAt.toIso8601String(),
       'last_login_at': lastLoginAt?.toIso8601String(),
+      'full_name': fullName,
+      'profile_image_url': profileImageUrl,
     };
   }
 
@@ -78,6 +86,9 @@ class UserModel {
   bool get needsFamilyHeadRegistration =>
       isApproved && isFamilyHead == null && familyHeadId == null;
 
+  /// Check if user is a family member (not a family head)
+  bool get isFamilyMember => familyHeadId != null && isFamilyHead != true;
+
   /// Copy with updated fields
   UserModel copyWith({
     String? id,
@@ -89,6 +100,8 @@ class UserModel {
     DateTime? createdAt,
     DateTime? updatedAt,
     DateTime? lastLoginAt,
+    String? fullName,
+    String? profileImageUrl,
   }) {
     return UserModel(
       id: id ?? this.id,
@@ -100,11 +113,13 @@ class UserModel {
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       lastLoginAt: lastLoginAt ?? this.lastLoginAt,
+      fullName: fullName ?? this.fullName,
+      profileImageUrl: profileImageUrl ?? this.profileImageUrl,
     );
   }
 
   @override
   String toString() {
-    return 'UserModel(id: $id, email: $email, role: ${role.value}, status: ${status.value})';
+    return 'UserModel(id: $id, email: $email, role: ${role.value}, status: ${status.value}, fullName: $fullName)';
   }
 }

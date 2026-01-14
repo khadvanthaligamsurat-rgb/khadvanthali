@@ -11,7 +11,9 @@ class StorageService {
 
   /// Upload profile image
   Future<String> uploadProfileImage(
-      Uint8List fileBytes, String fileName) async {
+    Uint8List fileBytes,
+    String fileName,
+  ) async {
     return _uploadFile(
       bucketName: AppConstants.profileImagesBucket,
       fileBytes: fileBytes,
@@ -32,7 +34,9 @@ class StorageService {
 
   /// Upload advertisement image
   Future<String> uploadAdvertisementImage(
-      Uint8List fileBytes, String fileName) async {
+    Uint8List fileBytes,
+    String fileName,
+  ) async {
     return _uploadFile(
       bucketName: AppConstants.advertisementsBucket,
       fileBytes: fileBytes,
@@ -65,7 +69,9 @@ class StorageService {
       final path = '$folder/$uniqueFileName';
 
       // Upload file
-      await _client.storage.from(bucketName).uploadBinary(
+      await _client.storage
+          .from(bucketName)
+          .uploadBinary(
             path,
             fileBytes,
             fileOptions: FileOptions(
@@ -103,6 +109,16 @@ class StorageService {
         return 'image/webp';
       case 'pdf':
         return 'application/pdf';
+      case 'mp4':
+        return 'video/mp4';
+      case 'mov':
+        return 'video/quicktime';
+      case 'avi':
+        return 'video/x-msvideo';
+      case 'mkv':
+        return 'video/x-matroska';
+      case 'webm':
+        return 'video/webm';
       default:
         return 'application/octet-stream';
     }

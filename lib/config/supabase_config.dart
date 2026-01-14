@@ -12,7 +12,11 @@ class SupabaseConfig {
       anonKey: AppConstants.supabaseAnonKey,
       authOptions: const FlutterAuthClientOptions(
         authFlowType: AuthFlowType.pkce,
+        // Ensure tokens are automatically refreshed
+        autoRefreshToken: true,
       ),
+      // For web: ensure local storage is used for PKCE code verifier
+      storageOptions: const StorageClientOptions(retryAttempts: 10),
     );
     _client = Supabase.instance.client;
   }
@@ -21,7 +25,8 @@ class SupabaseConfig {
   static SupabaseClient get client {
     if (_client == null) {
       throw Exception(
-          'Supabase not initialized. Call SupabaseConfig.initialize() first.');
+        'Supabase not initialized. Call SupabaseConfig.initialize() first.',
+      );
     }
     return _client!;
   }

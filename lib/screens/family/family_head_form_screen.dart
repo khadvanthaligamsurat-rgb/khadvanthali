@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
-import '../../config/app_constants.dart';
 import '../../models/enums.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/family_provider.dart';
 import '../../providers/file_upload_provider.dart';
+import 'family_members_setup_screen.dart';
 
 /// Multi-step family head registration form
 class FamilyHeadFormScreen extends StatefulWidget {
@@ -153,13 +153,13 @@ class _FamilyHeadFormScreenState extends State<FamilyHeadFormScreen> {
       }
     }
 
-    // Prepare family data
+    // Prepare family data matching new schema
     final familyData = {
       'user_id': authProvider.currentUser!.id,
       'full_name': _fullNameController.text.trim(),
       'mobile_number': _mobileController.text.trim(),
-      'date_of_birth': _dateOfBirth!.toIso8601String(),
-      'gender': _gender,
+      'date_of_birth': _dateOfBirth!.toIso8601String().split('T')[0],
+      'gender': _gender!,
       'blood_group': _bloodGroup?.value,
       'address': _addressController.text.trim(),
       'city': _cityController.text.trim(),
@@ -177,25 +177,47 @@ class _FamilyHeadFormScreenState extends State<FamilyHeadFormScreen> {
           : null,
       'marriage_date':
           _maritalStatus == MaritalStatus.married && _marriageDate != null
-          ? _marriageDate!.toIso8601String()
+          ? _marriageDate!.toIso8601String().split('T')[0]
           : null,
       'profile_image_url': profileImageUrl,
     };
 
-    final success = await familyProvider.createFamily(familyData);
+    final success = await familyProvider.createOrUpdateFamily(familyData);
 
     if (!mounted) return;
 
     if (success) {
+      // Create member entry for the head
+      final names = _fullNameController.text.trim().split(' ');
+      final firstName = names.first;
+      final surname = names.length > 1 ? names.sublist(1).join(' ') : '';
+
+      final headMemberData = {
+        'family_head_id': familyProvider.currentFamily!.id,
+        'first_name': firstName,
+        'surname': surname,
+        'email': authProvider.currentUser!.email,
+        'mobile_number': _mobileController.text.trim(),
+        'relationship': 'Self',
+      };
+
+      await familyProvider.addFamilyMember(headMemberData);
+
       // Update user's is_family_head flag
       await authProvider.refreshUser();
+
+      if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Registration completed successfully!')),
       );
 
-      // Navigate to dashboard (will be handled by AuthGate)
-      Navigator.of(context).pop();
+      // Navigate to family members setup screen
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(
+          builder: (context) => const FamilyMembersSetupScreen(),
+        ),
+      );
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -371,7 +393,7 @@ class _FamilyHeadFormScreenState extends State<FamilyHeadFormScreen> {
           ),
           const SizedBox(height: 16),
           DropdownButtonFormField<String>(
-            value: _gender,
+            initialValue: _gender,
             decoration: const InputDecoration(
               labelText: 'Gender *',
               border: OutlineInputBorder(),
@@ -389,7 +411,7 @@ class _FamilyHeadFormScreenState extends State<FamilyHeadFormScreen> {
           ),
           const SizedBox(height: 16),
           DropdownButtonFormField<BloodGroup>(
-            value: _bloodGroup,
+            initialValue: _bloodGroup,
             decoration: const InputDecoration(
               labelText: 'Blood Group',
               border: OutlineInputBorder(),
@@ -514,7 +536,7 @@ class _FamilyHeadFormScreenState extends State<FamilyHeadFormScreen> {
           ),
           const SizedBox(height: 24),
           DropdownButtonFormField<EducationLevel>(
-            value: _educationLevel,
+            initialValue: _educationLevel,
             decoration: const InputDecoration(
               labelText: 'Education Level *',
               border: OutlineInputBorder(),
@@ -581,7 +603,7 @@ class _FamilyHeadFormScreenState extends State<FamilyHeadFormScreen> {
           ),
           const SizedBox(height: 24),
           DropdownButtonFormField<MaritalStatus>(
-            value: _maritalStatus,
+            initialValue: _maritalStatus,
             decoration: const InputDecoration(
               labelText: 'Marital Status *',
               border: OutlineInputBorder(),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/approval_provider.dart';
+import '../../models/enums.dart';
 
 /// Admin screen to manage user approval requests
 class ApprovalQueueScreen extends StatefulWidget {
@@ -33,6 +34,7 @@ class _ApprovalQueueScreenState extends State<ApprovalQueueScreen>
     await Future.wait([
       approvalProvider.loadPendingApprovals(),
       approvalProvider.loadApprovalStats(),
+      approvalProvider.loadApprovalHistory(),
     ]);
   }
 
@@ -263,19 +265,34 @@ class _ApprovalQueueScreenState extends State<ApprovalQueueScreen>
                 children: [
                   Row(
                     children: [
-                      const CircleAvatar(child: Icon(Icons.person)),
+                      CircleAvatar(
+                        backgroundImage: request.userAvatar != null
+                            ? NetworkImage(request.userAvatar!)
+                            : null,
+                        child: request.userAvatar == null
+                            ? const Icon(Icons.person)
+                            : null,
+                      ),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              request.userId,
+                              request.userName ??
+                                  request.userEmail ??
+                                  'Unknown User',
                               style: Theme.of(context).textTheme.titleMedium,
                             ),
+                            if (request.userEmail != null)
+                              Text(
+                                request.userEmail!,
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
                             Text(
-                              'Requested: ${_formatDate(request.requestedAt)}',
-                              style: Theme.of(context).textTheme.bodySmall,
+                              'Requested: ${_formatDate(request.createdAt)}',
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(color: Colors.grey),
                             ),
                           ],
                         ),
@@ -314,10 +331,216 @@ class _ApprovalQueueScreenState extends State<ApprovalQueueScreen>
   }
 
   Widget _buildHistoryTab(ApprovalProvider provider) {
-    return Center(
-      child: ElevatedButton(
-        onPressed: () => provider.loadApprovalHistory(),
-        child: const Text('Load History'),
+    if (provider.isLoading && provider.approvalHistory.isEmpty) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    // Show error if there is one
+    if (provider.error != null && provider.approvalHistory.isEmpty) {
+      return Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(Icons.error_outline, size: 48, color: Colors.red),
+            const SizedBox(height: 16),
+            const Text('Error loading history'),
+            const SizedBox(height: 8),
+            Text(
+              provider.error!,
+              style: const TextStyle(color: Colors.red, fontSize: 12),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 16),
+            ElevatedButton(
+              onPressed: () => provider.loadApprovalHistory(),
+              child: const Text('Retry'),
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (provider.approvalHistory.isEmpty) {
+      return Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Text('No approval history yet'),
+            const SizedBox(height: 16),
+            ElevatedButton(
+              onPressed: () => provider.loadApprovalHistory(),
+              child: const Text('Load History'),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return RefreshIndicator(
+      onRefresh: () => provider.loadApprovalHistory(),
+      child: ListView.builder(
+        padding: const EdgeInsets.all(16),
+        itemCount: provider.approvalHistory.length,
+        itemBuilder: (context, index) {
+          final record = provider.approvalHistory[index];
+          final isApproved = record.status == ApprovalStatus.approved;
+
+          return Card(
+            margin: const EdgeInsets.only(bottom: 12),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // User info
+                  Row(
+                    children: [
+                      CircleAvatar(
+                        backgroundImage: record.userAvatar != null
+                            ? NetworkImage(record.userAvatar!)
+                            : null,
+                        child: record.userAvatar == null
+                            ? const Icon(Icons.person)
+                            : null,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              record.userName ??
+                                  record.userEmail ??
+                                  'Unknown User',
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
+                            if (record.userEmail != null)
+                              Text(
+                                record.userEmail!,
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                          ],
+                        ),
+                      ),
+                      // Status badge
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: isApproved
+                              ? Colors.green.withOpacity(0.1)
+                              : Colors.red.withOpacity(0.1),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: isApproved ? Colors.green : Colors.red,
+                          ),
+                        ),
+                        child: Text(
+                          isApproved ? 'APPROVED' : 'REJECTED',
+                          style: TextStyle(
+                            color: isApproved ? Colors.green : Colors.red,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  const Divider(),
+                  const SizedBox(height: 8),
+                  // Reviewer info
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.admin_panel_settings,
+                        size: 16,
+                        color: Colors.grey[600],
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        'Reviewed by: ',
+                        style: TextStyle(color: Colors.grey[600], fontSize: 13),
+                      ),
+                      Text(
+                        record.reviewerName ??
+                            record.reviewerEmail ??
+                            'Unknown Admin',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w500,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  // Timestamps
+                  Row(
+                    children: [
+                      Icon(Icons.schedule, size: 16, color: Colors.grey[600]),
+                      const SizedBox(width: 8),
+                      Text(
+                        'Requested: ${_formatDate(record.createdAt)}',
+                        style: TextStyle(color: Colors.grey[600], fontSize: 12),
+                      ),
+                    ],
+                  ),
+                  if (record.reviewedAt != null)
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.check_circle_outline,
+                          size: 16,
+                          color: Colors.grey[600],
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          'Reviewed: ${_formatDate(record.reviewedAt!)}',
+                          style: TextStyle(
+                            color: Colors.grey[600],
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ),
+                  // Review notes
+                  if (record.reviewNotes != null &&
+                      record.reviewNotes!.isNotEmpty)
+                    const SizedBox(height: 8),
+                  if (record.reviewNotes != null &&
+                      record.reviewNotes!.isNotEmpty)
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: Colors.grey[100],
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Notes:',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w500,
+                              color: Colors.grey[700],
+                              fontSize: 12,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            record.reviewNotes!,
+                            style: const TextStyle(fontSize: 13),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          );
+        },
       ),
     );
   }

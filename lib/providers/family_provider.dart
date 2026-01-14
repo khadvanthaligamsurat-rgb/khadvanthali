@@ -55,7 +55,9 @@ class FamilyProvider with ChangeNotifier {
 
   /// Update family data
   Future<bool> updateFamily(
-      String familyId, Map<String, dynamic> updates) async {
+    String familyId,
+    Map<String, dynamic> updates,
+  ) async {
     _error = null;
     try {
       await _familyService.updateFamily(familyId, updates);
@@ -74,22 +76,104 @@ class FamilyProvider with ChangeNotifier {
     }
   }
 
+  /// Create or update family (upsert operation)
+  Future<bool> createOrUpdateFamily(Map<String, dynamic> familyData) async {
+    _isLoading = true;
+    _error = null;
+    notifyListeners();
+
+    try {
+      // Check if family already exists for this user
+      final existingFamily = await _familyService.getFamilyByUserId(
+        familyData['user_id'] as String,
+      );
+
+      if (existingFamily != null) {
+        // Update existing family
+        await _familyService.updateFamily(existingFamily.id, familyData);
+        _currentFamily = await _familyService.getFamilyByUserId(
+          familyData['user_id'] as String,
+        );
+      } else {
+        // Create new family
+        _currentFamily = await _familyService.createFamily(familyData);
+      }
+
+      _isLoading = false;
+      notifyListeners();
+      return true;
+    } catch (e) {
+      _error = e.toString();
+      _isLoading = false;
+      notifyListeners();
+      return false;
+    }
+  }
+
+  /// Mark user as family head in users table
+  Future<bool> markUserAsFamilyHead(String userId) async {
+    try {
+      await _familyService.markUserAsFamilyHead(userId);
+      return true;
+    } catch (e) {
+      _error = e.toString();
+      return false;
+    }
+  }
+
   /// Add family member
   Future<bool> addFamilyMember(Map<String, dynamic> memberData) async {
+    _isLoading = true;
     _error = null;
+    notifyListeners();
+
     try {
       final newMember = await _familyService.addFamilyMember(memberData);
 
       // Add to local list
       _familyMembers.add(newMember);
 
+      _isLoading = false;
       notifyListeners();
       return true;
     } catch (e) {
       _error = e.toString();
+      _isLoading = false;
       notifyListeners();
       return false;
     }
+  }
+
+  /// Automatically add family head as a member
+  Future<bool> addFamilyHeadAsMember() async {
+    if (_currentFamily == null) return false;
+
+    // Check if head is already added
+    if (_familyMembers.any((m) => m.relationship == 'Self')) {
+      return true;
+    }
+
+    // Split name into first and last name
+    final nameParts = _currentFamily!.fullName.split(' ');
+    final firstName = nameParts.first;
+    final surname = nameParts.length > 1 ? nameParts.sublist(1).join(' ') : '';
+
+    final memberData = {
+      'family_head_id': _currentFamily!.userId,
+      'first_name': firstName,
+      'surname': surname,
+      'email':
+          'head_${_currentFamily!.userId}@placeholder.com', // Placeholder or null depending on schema
+      'mobile_number': _currentFamily!.mobileNumber,
+      'relationship': 'Self',
+      'date_of_birth': _currentFamily!.dateOfBirth.toIso8601String().split(
+        'T',
+      )[0],
+      'blood_group': _currentFamily!.bloodGroup?.value,
+      'profile_image_url': _currentFamily!.profileImageUrl,
+    };
+
+    return await addFamilyMember(memberData);
   }
 
   /// Load family members
@@ -111,20 +195,27 @@ class FamilyProvider with ChangeNotifier {
 
   /// Update family member
   Future<bool> updateFamilyMember(
-      String memberId, Map<String, dynamic> updates) async {
+    String memberId,
+    Map<String, dynamic> updates,
+  ) async {
+    _isLoading = true;
     _error = null;
+    notifyListeners();
+
     try {
       await _familyService.updateFamilyMember(memberId, updates);
 
       // Refresh family members if current family is loaded
       if (_currentFamily != null) {
-        await loadFamilyMembers(_currentFamily!.id);
+        await loadFamilyMembers(_currentFamily!.userId);
       }
 
+      _isLoading = false;
       notifyListeners();
       return true;
     } catch (e) {
       _error = e.toString();
+      _isLoading = false;
       notifyListeners();
       return false;
     }
@@ -132,17 +223,22 @@ class FamilyProvider with ChangeNotifier {
 
   /// Delete family member
   Future<bool> deleteFamilyMember(String memberId) async {
+    _isLoading = true;
     _error = null;
+    notifyListeners();
+
     try {
       await _familyService.deleteFamilyMember(memberId);
 
       // Remove from local list
       _familyMembers.removeWhere((m) => m.id == memberId);
 
+      _isLoading = false;
       notifyListeners();
       return true;
     } catch (e) {
       _error = e.toString();
+      _isLoading = false;
       notifyListeners();
       return false;
     }
@@ -152,6 +248,15 @@ class FamilyProvider with ChangeNotifier {
   void clearError() {
     _error = null;
     notifyListeners();
+  }
+
+  /// Check if email is available
+  Future<bool> isEmailAvailable(String email) async {
+    try {
+      return await _familyService.isEmailAvailable(email);
+    } catch (e) {
+      return false;
+    }
   }
 
   /// Clear family data

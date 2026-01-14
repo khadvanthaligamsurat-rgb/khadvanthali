@@ -124,51 +124,40 @@ enum EducationLevel {
   }
 }
 
-/// Marital status
+/// Marital status - simplified to only married and unmarried
 enum MaritalStatus {
-  single,
-  married,
-  divorced,
-  widowed;
+  unmarried,
+  married;
 
   String get value {
     switch (this) {
-      case MaritalStatus.single:
-        return 'single';
+      case MaritalStatus.unmarried:
+        return 'unmarried';
       case MaritalStatus.married:
         return 'married';
-      case MaritalStatus.divorced:
-        return 'divorced';
-      case MaritalStatus.widowed:
-        return 'widowed';
     }
   }
 
   String get displayName {
     switch (this) {
-      case MaritalStatus.single:
-        return 'Single';
+      case MaritalStatus.unmarried:
+        return 'Unmarried';
       case MaritalStatus.married:
         return 'Married';
-      case MaritalStatus.divorced:
-        return 'Divorced';
-      case MaritalStatus.widowed:
-        return 'Widowed';
     }
   }
 
   static MaritalStatus fromString(String value) {
-    switch (value) {
+    switch (value.toLowerCase()) {
+      case 'unmarried':
       case 'single':
-        return MaritalStatus.single;
+      case 'divorced':
+      case 'widowed':
+        return MaritalStatus.unmarried;
       case 'married':
         return MaritalStatus.married;
-      case 'divorced':
-        return MaritalStatus.divorced;
-      case 'widowed':
-        return MaritalStatus.widowed;
       default:
-        return MaritalStatus.single;
+        return MaritalStatus.unmarried;
     }
   }
 }
@@ -316,6 +305,165 @@ enum FileType {
         return FileType.any;
       default:
         return FileType.any;
+    }
+  }
+}
+
+/// Group visibility settings
+enum GroupVisibility {
+  public,
+  limited;
+
+  String get value {
+    switch (this) {
+      case GroupVisibility.public:
+        return 'public';
+      case GroupVisibility.limited:
+        return 'limited';
+    }
+  }
+
+  String get displayName {
+    switch (this) {
+      case GroupVisibility.public:
+        return 'Public';
+      case GroupVisibility.limited:
+        return 'Limited';
+    }
+  }
+
+  String get description {
+    switch (this) {
+      case GroupVisibility.public:
+        return 'Accessible to all users';
+      case GroupVisibility.limited:
+        return 'Only selected members can access';
+    }
+  }
+
+  static GroupVisibility fromString(String value) {
+    switch (value) {
+      case 'public':
+        return GroupVisibility.public;
+      case 'limited':
+        return GroupVisibility.limited;
+      default:
+        return GroupVisibility.public;
+    }
+  }
+}
+
+/// Group permission types for content control
+enum GroupPermissionType {
+  messages,
+  video,
+  files,
+  media; // All media types
+
+  String get value {
+    switch (this) {
+      case GroupPermissionType.messages:
+        return 'messages';
+      case GroupPermissionType.video:
+        return 'video';
+      case GroupPermissionType.files:
+        return 'files';
+      case GroupPermissionType.media:
+        return 'media';
+    }
+  }
+
+  String get displayName {
+    switch (this) {
+      case GroupPermissionType.messages:
+        return 'Messages';
+      case GroupPermissionType.video:
+        return 'Video';
+      case GroupPermissionType.files:
+        return 'Files';
+      case GroupPermissionType.media:
+        return 'All Media';
+    }
+  }
+
+  String get description {
+    switch (this) {
+      case GroupPermissionType.messages:
+        return 'Text messages only';
+      case GroupPermissionType.video:
+        return 'Video files only';
+      case GroupPermissionType.files:
+        return 'Document files only';
+      case GroupPermissionType.media:
+        return 'Images, videos, and files';
+    }
+  }
+
+  static GroupPermissionType fromString(String value) {
+    switch (value) {
+      case 'messages':
+        return GroupPermissionType.messages;
+      case 'video':
+        return GroupPermissionType.video;
+      case 'files':
+        return GroupPermissionType.files;
+      case 'media':
+        return GroupPermissionType.media;
+      default:
+        return GroupPermissionType.messages;
+    }
+  }
+}
+
+/// Group member roles
+enum GroupMemberRole {
+  admin,
+  member,
+  restricted;
+
+  String get value {
+    switch (this) {
+      case GroupMemberRole.admin:
+        return 'admin';
+      case GroupMemberRole.member:
+        return 'member';
+      case GroupMemberRole.restricted:
+        return 'restricted';
+    }
+  }
+
+  String get displayName {
+    switch (this) {
+      case GroupMemberRole.admin:
+        return 'Admin';
+      case GroupMemberRole.member:
+        return 'Member';
+      case GroupMemberRole.restricted:
+        return 'Restricted';
+    }
+  }
+
+  String get description {
+    switch (this) {
+      case GroupMemberRole.admin:
+        return 'Full control over group settings';
+      case GroupMemberRole.member:
+        return 'Normal group member';
+      case GroupMemberRole.restricted:
+        return 'Read-only access';
+    }
+  }
+
+  static GroupMemberRole fromString(String value) {
+    switch (value) {
+      case 'admin':
+        return GroupMemberRole.admin;
+      case 'member':
+        return GroupMemberRole.member;
+      case 'restricted':
+        return GroupMemberRole.restricted;
+      default:
+        return GroupMemberRole.member;
     }
   }
 }

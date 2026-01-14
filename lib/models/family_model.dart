@@ -4,29 +4,22 @@ import 'enums.dart';
 class FamilyModel {
   final String id;
   final String userId;
-  final String email;
-  final String firstName;
-  final String surname;
-  final DateTime dateOfBirth;
-  final String fatherName;
-  final String motherName;
+  final String fullName;
   final String mobileNumber;
+  final DateTime dateOfBirth;
+  final String gender;
+  final BloodGroup? bloodGroup;
   final String address;
-  final BloodGroup bloodGroup;
-  final String profession;
+  final String city;
+  final String state;
+  final String pincode;
+  final String nativeVillage;
   final EducationLevel educationLevel;
   final String? degreeName;
+  final String profession;
   final MaritalStatus maritalStatus;
-  final String? partnerFirstName;
-  final String? partnerSurname;
-  final DateTime? partnerDob;
-  final String? partnerFatherName;
-  final String? partnerMotherName;
-  final String? partnerMobile;
-  final BloodGroup? partnerBloodGroup;
-  final String? partnerProfession;
-  final EducationLevel? partnerEducationLevel;
-  final String? partnerDegreeName;
+  final String? partnerName;
+  final DateTime? marriageDate;
   final String? profileImageUrl;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -34,29 +27,22 @@ class FamilyModel {
   FamilyModel({
     required this.id,
     required this.userId,
-    required this.email,
-    required this.firstName,
-    required this.surname,
-    required this.dateOfBirth,
-    required this.fatherName,
-    required this.motherName,
+    required this.fullName,
     required this.mobileNumber,
+    required this.dateOfBirth,
+    required this.gender,
+    this.bloodGroup,
     required this.address,
-    required this.bloodGroup,
-    required this.profession,
+    required this.city,
+    required this.state,
+    required this.pincode,
+    required this.nativeVillage,
     required this.educationLevel,
     this.degreeName,
+    required this.profession,
     required this.maritalStatus,
-    this.partnerFirstName,
-    this.partnerSurname,
-    this.partnerDob,
-    this.partnerFatherName,
-    this.partnerMotherName,
-    this.partnerMobile,
-    this.partnerBloodGroup,
-    this.partnerProfession,
-    this.partnerEducationLevel,
-    this.partnerDegreeName,
+    this.partnerName,
+    this.marriageDate,
     this.profileImageUrl,
     required this.createdAt,
     required this.updatedAt,
@@ -66,37 +52,28 @@ class FamilyModel {
     return FamilyModel(
       id: json['id'] as String,
       userId: json['user_id'] as String,
-      email: json['email'] as String,
-      firstName: json['first_name'] as String,
-      surname: json['surname'] as String,
-      dateOfBirth: DateTime.parse(json['date_of_birth'] as String),
-      fatherName: json['father_name'] as String,
-      motherName: json['mother_name'] as String,
+      fullName: json['full_name'] as String,
       mobileNumber: json['mobile_number'] as String,
+      dateOfBirth: DateTime.parse(json['date_of_birth'] as String),
+      gender: json['gender'] as String,
+      bloodGroup: json['blood_group'] != null
+          ? BloodGroup.fromString(json['blood_group'] as String)
+          : null,
       address: json['address'] as String,
-      bloodGroup: BloodGroup.fromString(json['blood_group'] as String),
-      profession: json['profession'] as String,
-      educationLevel:
-          EducationLevel.fromString(json['education_level'] as String),
+      city: json['city'] as String,
+      state: json['state'] as String,
+      pincode: json['pincode'] as String,
+      nativeVillage: json['native_village'] as String,
+      educationLevel: EducationLevel.fromString(
+        json['education_level'] as String,
+      ),
       degreeName: json['degree_name'] as String?,
-      maritalStatus:
-          MaritalStatus.fromString(json['marital_status'] as String),
-      partnerFirstName: json['partner_first_name'] as String?,
-      partnerSurname: json['partner_surname'] as String?,
-      partnerDob: json['partner_dob'] != null
-          ? DateTime.parse(json['partner_dob'] as String)
+      profession: json['profession'] as String,
+      maritalStatus: MaritalStatus.fromString(json['marital_status'] as String),
+      partnerName: json['partner_name'] as String?,
+      marriageDate: json['marriage_date'] != null
+          ? DateTime.parse(json['marriage_date'] as String)
           : null,
-      partnerFatherName: json['partner_father_name'] as String?,
-      partnerMotherName: json['partner_mother_name'] as String?,
-      partnerMobile: json['partner_mobile'] as String?,
-      partnerBloodGroup: json['partner_blood_group'] != null
-          ? BloodGroup.fromString(json['partner_blood_group'] as String)
-          : null,
-      partnerProfession: json['partner_profession'] as String?,
-      partnerEducationLevel: json['partner_education_level'] != null
-          ? EducationLevel.fromString(json['partner_education_level'] as String)
-          : null,
-      partnerDegreeName: json['partner_degree_name'] as String?,
       profileImageUrl: json['profile_image_url'] as String?,
       createdAt: DateTime.parse(json['created_at'] as String),
       updatedAt: DateTime.parse(json['updated_at'] as String),
@@ -106,37 +83,23 @@ class FamilyModel {
   Map<String, dynamic> toJson() {
     return {
       'user_id': userId,
-      'email': email,
-      'first_name': firstName,
-      'surname': surname,
-      'date_of_birth': dateOfBirth.toIso8601String().split('T')[0],
-      'father_name': fatherName,
-      'mother_name': motherName,
+      'full_name': fullName,
       'mobile_number': mobileNumber,
+      'date_of_birth': dateOfBirth.toIso8601String().split('T')[0],
+      'gender': gender,
+      'blood_group': bloodGroup?.value,
       'address': address,
-      'blood_group': bloodGroup.value,
-      'profession': profession,
+      'city': city,
+      'state': state,
+      'pincode': pincode,
+      'native_village': nativeVillage,
       'education_level': educationLevel.value,
       'degree_name': degreeName,
+      'profession': profession,
       'marital_status': maritalStatus.value,
-      'partner_first_name': partnerFirstName,
-      'partner_surname': partnerSurname,
-      'partner_dob': partnerDob?.toIso8601String().split('T')[0],
-      'partner_father_name': partnerFatherName,
-      'partner_mother_name': partnerMotherName,
-      'partner_mobile': partnerMobile,
-      'partner_blood_group': partnerBloodGroup?.value,
-      'partner_profession': partnerProfession,
-      'partner_education_level': partnerEducationLevel?.value,
-      'partner_degree_name': partnerDegreeName,
+      'partner_name': partnerName,
+      'marriage_date': marriageDate?.toIso8601String().split('T')[0],
       'profile_image_url': profileImageUrl,
     };
   }
-
-  String get fullName => '$firstName $surname';
-
-  String? get partnerFullName =>
-      partnerFirstName != null && partnerSurname != null
-          ? '$partnerFirstName $partnerSurname'
-          : null;
 }
