@@ -1,4 +1,5 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'app_constants.dart';
 
 /// Supabase configuration and client management
@@ -10,9 +11,10 @@ class SupabaseConfig {
     await Supabase.initialize(
       url: AppConstants.supabaseUrl,
       anonKey: AppConstants.supabaseAnonKey,
-      authOptions: const FlutterAuthClientOptions(
-        authFlowType: AuthFlowType.pkce,
-        // Ensure tokens are automatically refreshed
+      authOptions: FlutterAuthClientOptions(
+        // Fix: Use Implicit flow on Web to avoid "Code verifier not found" errors
+        // PKCE is still used on Mobile for best security where state is more stable
+        authFlowType: kIsWeb ? AuthFlowType.implicit : AuthFlowType.pkce,
         autoRefreshToken: true,
       ),
       // For web: ensure local storage is used for PKCE code verifier

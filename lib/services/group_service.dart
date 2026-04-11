@@ -1,4 +1,5 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:flutter/foundation.dart';
 import '../config/supabase_config.dart';
 import '../models/group_model.dart';
 
@@ -110,11 +111,13 @@ class GroupService {
   Future<void> addUserToGroup({
     required String groupId,
     required String userId,
+    String role = 'member',
   }) async {
     try {
       await _client.from('group_members').insert({
         'group_id': groupId,
         'user_id': userId,
+        'role': role,
       });
     } catch (e) {
       throw Exception('Failed to add user to group: $e');
@@ -142,7 +145,9 @@ class GroupService {
     try {
       final data = await _client
           .from('group_members')
-          .select('user_id, users!group_members_user_id_fkey(*), joined_at')
+          .select(
+            'user_id, role, users!group_members_user_id_fkey(*), joined_at',
+          )
           .eq('group_id', groupId)
           .order('joined_at', ascending: true);
 
@@ -194,6 +199,20 @@ class GroupService {
           .eq('is_default', true)
           .single();
       return GroupModel.fromJson(data);
+    } catch (e) {
+      return null;
+    }
+  }
+
+  /// Get user profile (for global role check)
+  Future<Map<String, dynamic>?> getUserProfile(String userId) async {
+    try {
+      final data = await _client
+          .from('users')
+          .select()
+          .eq('id', userId)
+          .maybeSingle();
+      return data;
     } catch (e) {
       return null;
     }
@@ -284,6 +303,18 @@ class GroupService {
         .eq('group_id', groupId);
   }
 
+  /// Stream member role for a specific user
+  Stream<List<Map<String, dynamic>>> streamMemberRole({
+    required String groupId,
+    required String userId,
+  }) {
+    return _client
+        .from('group_members')
+        .stream(primaryKey: ['id'])
+        .eq('group_id', groupId)
+        .map((rows) => rows.where((row) => row['user_id'] == userId).toList());
+  }
+
   /// Update group permission
   Future<void> updateGroupPermission({
     required String groupId,
@@ -298,7 +329,7 @@ class GroupService {
         'is_enabled': isEnabled,
       }, onConflict: 'group_id, permission_type');
     } catch (e) {
-      print('GroupService: Error in updateGroupPermission: $e');
+      debugPrint('GroupService: Error in updateGroupPermission: $e');
       throw Exception('Failed to update group permission: $e');
     }
   }
@@ -317,7 +348,20 @@ class GroupService {
       }
     } catch (e) {
       // Log error but don't fail group creation, worst case they use default deny logic
-      print('Error initializing group permissions: $e');
+      debugPrint('Error initializing group permissions: $e');
+    }
+  }
+
+  /// Repair group permissions (wipes and resets)
+  Future<void> repairGroupPermissions(String groupId) async {
+    try {
+      // 1. Delete all permissions for this group
+      await _client.from('group_permissions').delete().eq('group_id', groupId);
+
+      // 2. Re-initialize defaults
+      await _initializeGroupPermissions(groupId);
+    } catch (e) {
+      throw Exception('Failed to repair permissions: $e');
     }
   }
 
@@ -335,7 +379,7 @@ class GroupService {
         );
       }
     } catch (e) {
-      print('GroupService: Error in updateGroupPermissions: $e');
+      debugPrint('GroupService: Error in updateGroupPermissions: $e');
       throw Exception('Failed to update group permissions: $e');
     }
   }
@@ -347,7 +391,7 @@ class GroupService {
   }) async {
     try {
       final data = await _client
-          .from('group_member_roles')
+          .from('group_members')
           .select()
           .eq('group_id', groupId)
           .eq('user_id', userId)
@@ -367,61 +411,12 @@ class GroupService {
   }) async {
     try {
       await _client
-          .from('group_member_roles')
+          .from('group_members')
           .update({'role': role, 'assigned_by': assignedBy})
           .eq('group_id', groupId)
           .eq('user_id', userId);
     } catch (e) {
       throw Exception('Failed to update member role: $e');
-    }
-  }
-
-  /// Update member custom permissions
-  Future<void> updateMemberPermissions({
-    required String groupId,
-    required String userId,
-    bool? canSendMessages,
-    bool? canSendVideo,
-    bool? canSendFiles,
-    bool? canSendImages,
-  }) async {
-    try {
-      final updates = <String, dynamic>{};
-      if (canSendMessages != null)
-        updates['can_send_messages'] = canSendMessages;
-      if (canSendVideo != null) updates['can_send_video'] = canSendVideo;
-      if (canSendFiles != null) updates['can_send_files'] = canSendFiles;
-      if (canSendImages != null) updates['can_send_images'] = canSendImages;
-
-      if (updates.isEmpty) return;
-
-      await _client
-          .from('group_member_roles')
-          .update(updates)
-          .eq('group_id', groupId)
-          .eq('user_id', userId);
-    } catch (e) {
-      throw Exception('Failed to update member permissions: $e');
-    }
-  }
-
-  /// Reset member permissions to inherit from group
-  Future<void> resetMemberPermissions({
-    required String groupId,
-    required String userId,
-  }) async {
-    try {
-      await _client
-          .from('group_member_roles')
-          .update({
-            'can_send_messages': null,
-            'can_send_video': null,
-            'can_send_files': null,
-            'can_send_images': null,
-          })
-          .match({'group_id': groupId, 'user_id': userId});
-    } catch (e) {
-      throw Exception('Failed to reset member permissions: $e');
     }
   }
 
@@ -443,8 +438,8 @@ class GroupService {
   Future<List<Map<String, dynamic>>> getGroupAdmins(String groupId) async {
     try {
       final data = await _client
-          .from('group_member_roles')
-          .select('user_id, users!group_member_roles_user_id_fkey(*)')
+          .from('group_members')
+          .select('user_id, users!group_members_user_id_fkey(*)')
           .eq('group_id', groupId)
           .eq('role', 'admin');
       return (data as List).cast<Map<String, dynamic>>();
@@ -459,8 +454,25 @@ class GroupService {
     required String userId,
   }) async {
     try {
+      // 1. Check Global Role first
+      final userProfile = await _client
+          .from('users')
+          .select('role')
+          .eq('id', userId)
+          .maybeSingle();
+
+      if (userProfile != null) {
+        final globalRole = userProfile['role'];
+        if (globalRole == 'developer' ||
+            globalRole == 'head_admin' ||
+            globalRole == 'admin') {
+          return true;
+        }
+      }
+
+      // 2. Check Group Role
       final data = await _client
-          .from('group_member_roles')
+          .from('group_members')
           .select('id')
           .eq('group_id', groupId)
           .eq('user_id', userId)
@@ -495,41 +507,28 @@ class GroupService {
   Future<bool> canUserSendContent({
     required String groupId,
     required String userId,
-    required String contentType, // 'messages', 'video', 'files', 'media'
+    required String contentType,
   }) async {
     try {
-      // Get member role
-      final memberRole = await getMemberRole(groupId: groupId, userId: userId);
-      if (memberRole == null) return false;
+      // Standardize content type for legacy database fields
+      String dbContentType = contentType.toLowerCase();
+      if (dbContentType == 'chat') dbContentType = 'messages';
+      if (dbContentType == 'image') dbContentType = 'media';
+      if (dbContentType == 'document') dbContentType = 'files';
 
-      // Restricted users cannot send anything
-      if (memberRole['role'] == 'restricted') return false;
-
-      // Check group-wide permission
-      final permissions = await getGroupPermissions(groupId);
-      final permission = permissions.firstWhere(
-        (p) => p['permission_type'] == contentType,
-        orElse: () => {'is_enabled': false},
+      final response = await _client.rpc(
+        'can_user_send_content',
+        params: {
+          'p_user_id': userId,
+          'p_group_id': groupId,
+          'p_content_type': dbContentType,
+        },
       );
 
-      if (permission['is_enabled'] == true) return true;
-
-      // Check user-specific override
-      switch (contentType) {
-        case 'messages':
-          return memberRole['can_send_messages'] == true;
-        case 'video':
-          return memberRole['can_send_video'] == true;
-        case 'files':
-          return memberRole['can_send_files'] == true;
-        case 'media':
-          return memberRole['can_send_images'] == true ||
-              memberRole['can_send_video'] == true ||
-              memberRole['can_send_files'] == true;
-        default:
-          return false;
-      }
+      debugPrint('GroupService: canUserSendContent($contentType -> $dbContentType) -> $response');
+      return response as bool? ?? false;
     } catch (e) {
+      debugPrint('GroupService: canUserSendContent error: $e');
       return false;
     }
   }
@@ -574,11 +573,11 @@ class GroupService {
   ) async {
     try {
       final data = await _client
-          .from('group_member_roles')
-          .select('*, users!group_member_roles_user_id_fkey(*)')
+          .from('group_members')
+          .select('*, users!group_members_user_id_fkey(*)')
           .eq('group_id', groupId)
           .order('role', ascending: true) // admins first
-          .order('assigned_at', ascending: true);
+          .order('joined_at', ascending: true);
       return (data as List).cast<Map<String, dynamic>>();
     } catch (e) {
       throw Exception('Failed to get group members with roles: $e');

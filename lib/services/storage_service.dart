@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:typed_data';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
@@ -23,10 +24,15 @@ class StorageService {
   }
 
   /// Upload chat image
-  Future<String> uploadChatImage(Uint8List fileBytes, String fileName) async {
+  Future<String> uploadChatImage({
+    Uint8List? fileBytes,
+    String? filePath,
+    required String fileName,
+  }) async {
     return _uploadFile(
       bucketName: AppConstants.chatImagesBucket,
       fileBytes: fileBytes,
+      filePath: filePath,
       fileName: fileName,
       folder: SupabaseConfig.currentUserId!,
     );
@@ -55,10 +61,11 @@ class StorageService {
     );
   }
 
-  /// Generic file upload
+  /// Generic file upload (supports bytes or File)
   Future<String> _uploadFile({
     required String bucketName,
-    required Uint8List fileBytes,
+    Uint8List? fileBytes,
+    String? filePath,
     required String fileName,
     required String folder,
   }) async {
@@ -68,17 +75,29 @@ class StorageService {
       final uniqueFileName = '${_uuid.v4()}.$extension';
       final path = '$folder/$uniqueFileName';
 
-      // Upload file
-      await _client.storage
-          .from(bucketName)
-          .uploadBinary(
-            path,
-            fileBytes,
-            fileOptions: FileOptions(
-              upsert: false,
-              contentType: _getContentType(extension),
-            ),
-          );
+      if (filePath != null) {
+        // Upload from path
+        await _client.storage.from(bucketName).upload(
+              path,
+              File(filePath),
+              fileOptions: FileOptions(
+                upsert: false,
+                contentType: _getContentType(extension),
+              ),
+            );
+      } else if (fileBytes != null) {
+        // Upload from bytes
+        await _client.storage.from(bucketName).uploadBinary(
+              path,
+              fileBytes,
+              fileOptions: FileOptions(
+                upsert: false,
+                contentType: _getContentType(extension),
+              ),
+            );
+      } else {
+        throw Exception('Neither fileBytes nor filePath provided');
+      }
 
       // Get public URL
       final url = _client.storage.from(bucketName).getPublicUrl(path);

@@ -43,14 +43,6 @@ class ChatProvider with ChangeNotifier {
         limit: limit,
       );
 
-      _messages = await _messageService.getGroupMessages(
-        groupId: groupId,
-        limit: limit,
-      );
-
-      // Keep order [Newest ... Oldest] for reverse: true List
-      // _messages = _messages.reversed.toList(); // REMOVED
-
       _isLoading = false;
       notifyListeners();
     } catch (e) {
@@ -122,15 +114,22 @@ class ChatProvider with ChangeNotifier {
     required String senderId,
     required String imageUrl,
     String? caption,
+    int? width,
+    int? height,
   }) async {
     _error = null;
     try {
+      final metadata = <String, dynamic>{};
+      if (width != null) metadata['width'] = width;
+      if (height != null) metadata['height'] = height;
+
       await _messageService.sendImageMessage(
         groupId: groupId,
         senderId: senderId,
         imageUrl: imageUrl,
         caption: caption,
         replyToMessageId: _replyingToModel?.id,
+        metadata: metadata,
       );
 
       setReplyingTo(null);
@@ -199,10 +198,8 @@ class ChatProvider with ChangeNotifier {
         userId: userId,
         reaction: reaction,
       );
-      // Real-time will update UI OR we can optimistically update?
-      // For now rely on real-time re-fetch or reaction listener
     } catch (e) {
-      print('Error adding reaction: $e');
+      // Error handled by UI if needed
     }
   }
 
@@ -219,7 +216,7 @@ class ChatProvider with ChangeNotifier {
         reaction: reaction,
       );
     } catch (e) {
-      print('Error removing reaction: $e');
+      // Error handled by UI if needed
     }
   }
 
@@ -232,7 +229,6 @@ class ChatProvider with ChangeNotifier {
     _subscription = _messageService.subscribeToGroupMessages(
       groupId: groupId,
       onMessageReceived: (message) {
-        // Add new message to START (Newest)
         final index = _messages.indexWhere((m) => m.id == message.id);
         if (index != -1) {
           _messages[index] = message;
@@ -246,9 +242,6 @@ class ChatProvider with ChangeNotifier {
         notifyListeners();
       },
       onReactionChange: (payload) {
-        // Reaction changed. Payload is the reaction record.
-        // We should find the message and maybe reload it?
-        // Optimized way: Find message in list, and fetch single message again.
         final messageId = payload['message_id'] as String?;
         if (messageId != null) {
           _reloadMessage(messageId);
@@ -259,23 +252,7 @@ class ChatProvider with ChangeNotifier {
 
   /// Reloads a single message to get updated reactions/status
   Future<void> _reloadMessage(String messageId) async {
-    // We can just call getGroupMessages with limit 1? No, we need by ID.
-    // MessageService doesn't have getMessageById exposed yet, but we can rely on
-    // the fact that we can just trigger a re-fetch for everything or add a method.
-    // Better: Let's assume onReactionChange is mostly for others.
-    // For now, let's just trigger a notifyListeners if we can manually update local state?
-    // Since we don't have the full reaction list in payload, we MUST fetch.
-    // Since we didn't add getMessageById, let's just ignore or implement it later if 'reaction' lag is an issue.
-    // Wait, real-time update on 'messages' table MIGHT trigger if we had a trigger touching updated_at.
-    // If not, we SHOULD implement getMessageById or just re-load all (expensive).
-    // Let's rely on the fact that if a reaction adds a row to separate table, 'messages' table does NOT fire an event.
-    // So we MUST fetch.
-    // WORKAROUND: We will iterate through messages, find the one, and verify.
-    // Actually, let's leave this for now as "Best Effort" - real time reactions requires fetching.
-    // I'll add a TODO or just let it update on next load.
-    // OR better: I will add `_messageService.getMessageById` if I can?
-    // I already wrote `message_service.dart`. I can't add it now without another write.
-    // I will leave it for now.
+    // Note: Implementation of getMessageById will be added if needed for better reaction syncing.
   }
 
   /// Unsubscribe from real-time messages

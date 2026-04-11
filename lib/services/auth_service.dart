@@ -160,17 +160,6 @@ class AuthService {
             .select()
             .single();
 
-        // Also create approval request
-        try {
-          await _client.from('approval_requests').insert({
-            'user_id': authUser.id,
-            'status': 'pending',
-            'requested_at': DateTime.now().toIso8601String(),
-          });
-        } catch (approvalError) {
-          // Non-critical, continue
-        }
-
         return UserModel.fromJson(insertResponse);
       } on PostgrestException catch (e) {
         // Handle specific database errors
@@ -252,6 +241,65 @@ class AuthService {
           .eq('id', userId);
     } catch (e) {
       // Silently fail - not critical
+    }
+  }
+
+  /// Update user profile
+  Future<UserModel> updateProfile({
+    String? fullName,
+    String? profileImageUrl,
+  }) async {
+    try {
+      final userId = SupabaseConfig.currentUserId;
+      if (userId == null) throw Exception('Not authenticated');
+
+      final updates = {
+        'updated_at': DateTime.now().toIso8601String(),
+      };
+
+      if (fullName != null) updates['full_name'] = fullName;
+      if (profileImageUrl != null) updates['profile_image_url'] = profileImageUrl;
+
+      final response = await _client
+          .from('users')
+          .update(updates)
+          .eq('id', userId)
+          .select()
+          .single();
+
+      return UserModel.fromJson(response);
+    } catch (e) {
+      throw Exception('Failed to update profile: $e');
+    }
+  }
+
+  /// Upload and update profile image
+  Future<String> updateProfileImage(dynamic fileBytes, String fileName) async {
+    try {
+      final userId = SupabaseConfig.currentUserId;
+      if (userId == null) throw Exception('Not authenticated');
+
+      final String fileExtension = fileName.split('.').last;
+      final String filePath = '$userId/profile.$fileExtension';
+
+      // Upload to storage
+      await _client.storage.from(AppConstants.profileImagesBucket).uploadBinary(
+            filePath,
+            fileBytes,
+            fileOptions: const FileOptions(upsert: true),
+          );
+
+      // Get public URL
+      final String publicUrl = _client.storage
+          .from(AppConstants.profileImagesBucket)
+          .getPublicUrl(filePath);
+
+      // Update user record
+      await updateProfile(profileImageUrl: publicUrl);
+
+      return publicUrl;
+    } catch (e) {
+      throw Exception('Failed to update profile image: $e');
     }
   }
 

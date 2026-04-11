@@ -166,6 +166,8 @@ class FamilyProvider with ChangeNotifier {
           'head_${_currentFamily!.userId}@placeholder.com', // Placeholder or null depending on schema
       'mobile_number': _currentFamily!.mobileNumber,
       'relationship': 'Self',
+      'gender': _currentFamily!.gender,
+      'marital_status': _currentFamily!.maritalStatus.value,
       'date_of_birth': _currentFamily!.dateOfBirth.toIso8601String().split(
         'T',
       )[0],

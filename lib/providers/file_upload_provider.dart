@@ -43,7 +43,8 @@ class FileUploadProvider with ChangeNotifier {
   /// Upload chat image
   Future<String?> uploadChatImage({
     required String userId,
-    required Uint8List fileBytes,
+    Uint8List? fileBytes,
+    String? filePath,
     required String fileName,
   }) async {
     _isUploading = true;
@@ -52,7 +53,11 @@ class FileUploadProvider with ChangeNotifier {
     notifyListeners();
 
     try {
-      final url = await _storageService.uploadChatImage(fileBytes, fileName);
+      final url = await _storageService.uploadChatImage(
+        fileBytes: fileBytes,
+        filePath: filePath,
+        fileName: fileName,
+      );
 
       _uploadProgress = 1.0;
       _isUploading = false;

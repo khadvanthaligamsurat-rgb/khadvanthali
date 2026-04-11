@@ -1,0 +1,85 @@
+Analyzing gam...                                                
+
+   info • 'background' is deprecated and shouldn't be used. Use surface instead. This feature was deprecated after v3.18.0-0.1.pre • lib/config/theme.dart:15:9 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/config/theme.dart:80:52 • deprecated_member_use
+  error • Methods can't be invoked in constant expressions • lib/screens/admin/approval_queue_screen.dart:247:34 • const_eval_method_invocation
+  error • Methods can't be invoked in constant expressions • lib/screens/admin/approval_queue_screen.dart:337:34 • const_eval_method_invocation
+warning • The value of the local variable 'adProvider' isn't used • lib/screens/advertisements/advertisement_feed_screen.dart:51:11 • unused_local_variable
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/screens/advertisements/advertisement_feed_screen.dart:190:42 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/screens/advertisements/advertisement_feed_screen.dart:192:42 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/screens/advertisements/advertisement_feed_screen.dart:260:76 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/screens/auth/login_screen.dart:34:42 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/screens/auth/login_screen.dart:47:42 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/screens/auth/login_screen.dart:68:54 • deprecated_member_use
+   info • Don't use 'BuildContext's across async gaps, guarded by an unrelated 'mounted' check • lib/screens/auth/login_screen.dart:140:58 • use_build_context_synchronously
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/screens/auth/login_screen.dart:156:60 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/screens/auth/login_screen.dart:158:79 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/screens/auth/pending_approval_screen.dart:35:40 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/screens/auth/rejected_screen.dart:34:42 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/screens/dashboard/main_dashboard_screen.dart:46:53 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/screens/dashboard/main_dashboard_screen.dart:54:53 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/screens/dashboard/main_dashboard_screen.dart:100:59 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/screens/dashboard/main_dashboard_screen.dart:124:63 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/screens/dashboard/main_dashboard_screen.dart:312:22 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/screens/dashboard/main_dashboard_screen.dart:314:41 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/screens/dashboard/main_dashboard_screen.dart:357:32 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/screens/dashboard/main_dashboard_screen.dart:389:44 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/screens/dashboard/main_dashboard_screen.dart:418:30 • deprecated_member_use
+warning • Unused import: '../../widgets/custom/app_text_field.dart' • lib/screens/dashboard/profile_screen.dart:12:8 • unused_import
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/screens/dashboard/profile_screen.dart:128:69 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/screens/dashboard/profile_screen.dart:132:77 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/screens/dashboard/profile_screen.dart:217:46 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/screens/dashboard/profile_screen.dart:218:65 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/screens/dashboard/profile_screen.dart:256:52 • deprecated_member_use
+  error • Methods can't be invoked in constant expressions • lib/screens/dashboard/profile_screen.dart:271:36 • const_eval_method_invocation
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/screens/dashboard/profile_screen.dart:362:26 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/screens/dashboard/profile_screen.dart:364:45 • deprecated_member_use
+  error • The method 'animate' isn't defined for the type 'Iterable' • lib/screens/family/family_management_screen.dart:147:24 • undefined_method
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/screens/family/family_members_setup_screen.dart:145:43 • deprecated_member_use
+   info • Don't use 'BuildContext's across async gaps • lib/screens/groups/create_group_screen.dart:40:29 • use_build_context_synchronously
+   info • Don't use 'BuildContext's across async gaps • lib/screens/groups/create_group_screen.dart:92:28 • use_build_context_synchronously
+   info • Don't use 'BuildContext's across async gaps • lib/screens/groups/create_group_screen.dart:95:21 • use_build_context_synchronously
+   info • 'groupValue' is deprecated and shouldn't be used. Use a RadioGroup ancestor to manage group value instead. This feature was deprecated after v3.32.0-0.0.pre • lib/screens/groups/create_group_screen.dart:155:21 • deprecated_member_use
+   info • 'onChanged' is deprecated and shouldn't be used. Use RadioGroup to handle value change instead. This feature was deprecated after v3.32.0-0.0.pre • lib/screens/groups/create_group_screen.dart:156:21 • deprecated_member_use
+   info • 'groupValue' is deprecated and shouldn't be used. Use a RadioGroup ancestor to manage group value instead. This feature was deprecated after v3.32.0-0.0.pre • lib/screens/groups/create_group_screen.dart:168:21 • deprecated_member_use
+   info • 'onChanged' is deprecated and shouldn't be used. Use RadioGroup to handle value change instead. This feature was deprecated after v3.32.0-0.0.pre • lib/screens/groups/create_group_screen.dart:169:21 • deprecated_member_use
+warning • Unused import: '../../widgets/custom/app_card.dart' • lib/screens/groups/group_chat_screen.dart:20:8 • unused_import
+warning • The value of the field '_permissionStatus' isn't used • lib/screens/groups/group_chat_screen.dart:52:10 • unused_field
+   info • Don't use 'BuildContext's across async gaps • lib/screens/groups/group_chat_screen.dart:108:29 • use_build_context_synchronously
+  error • Methods can't be invoked in constant expressions • lib/screens/groups/group_chat_screen.dart:270:46 • const_eval_method_invocation
+   info • Statements in an if should be enclosed in a block • lib/screens/groups/group_chat_screen.dart:344:11 • curly_braces_in_flow_control_structures
+   info • 'groupValue' is deprecated and shouldn't be used. Use a RadioGroup ancestor to manage group value instead. This feature was deprecated after v3.32.0-0.0.pre • lib/screens/groups/group_control_panel_screen.dart:172:19 • deprecated_member_use
+   info • 'onChanged' is deprecated and shouldn't be used. Use RadioGroup to handle value change instead. This feature was deprecated after v3.32.0-0.0.pre • lib/screens/groups/group_control_panel_screen.dart:173:19 • deprecated_member_use
+   info • Don't use 'BuildContext's across async gaps • lib/screens/groups/group_control_panel_screen.dart:182:48 • use_build_context_synchronously
+   info • Don't use 'BuildContext's across async gaps, guarded by an unrelated 'mounted' check • lib/screens/groups/group_control_panel_screen.dart:190:48 • use_build_context_synchronously
+   info • 'groupValue' is deprecated and shouldn't be used. Use a RadioGroup ancestor to manage group value instead. This feature was deprecated after v3.32.0-0.0.pre • lib/screens/groups/group_control_panel_screen.dart:205:19 • deprecated_member_use
+   info • 'onChanged' is deprecated and shouldn't be used. Use RadioGroup to handle value change instead. This feature was deprecated after v3.32.0-0.0.pre • lib/screens/groups/group_control_panel_screen.dart:206:19 • deprecated_member_use
+   info • Don't use 'BuildContext's across async gaps • lib/screens/groups/group_control_panel_screen.dart:215:48 • use_build_context_synchronously
+   info • Don't use 'BuildContext's across async gaps, guarded by an unrelated 'mounted' check • lib/screens/groups/group_control_panel_screen.dart:223:48 • use_build_context_synchronously
+  error • Methods can't be invoked in constant expressions • lib/screens/groups/group_info_screen.dart:63:33 • const_eval_method_invocation
+   info • Don't use 'BuildContext's across async gaps • lib/screens/groups/group_members_management_screen.dart:80:29 • use_build_context_synchronously
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/screens/groups/group_permissions_screen.dart:144:45 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/screens/groups/group_permissions_screen.dart:196:44 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/screens/groups/group_permissions_screen.dart:198:63 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/screens/groups/group_permissions_screen.dart:226:28 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/screens/groups/group_permissions_screen.dart:228:47 • deprecated_member_use
+   info • 'activeColor' is deprecated and shouldn't be used. Use activeThumbColor instead. This feature was deprecated after v3.31.0-2.0.pre • lib/screens/groups/group_permissions_screen.dart:262:7 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/screens/groups/group_permissions_screen.dart:269:28 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/screens/splash_screen.dart:44:46 • deprecated_member_use
+   info • Don't invoke 'print' in production code • lib/services/form_service.dart:82:7 • avoid_print
+   info • Don't invoke 'print' in production code • lib/services/group_service.dart:331:7 • avoid_print
+   info • Don't invoke 'print' in production code • lib/services/group_service.dart:350:7 • avoid_print
+   info • Don't invoke 'print' in production code • lib/services/group_service.dart:381:7 • avoid_print
+warning • Dead code • lib/services/message_service.dart:253:44 • dead_code
+warning • The left operand can't be null, so the right operand is never executed • lib/services/message_service.dart:253:47 • dead_null_aware_expression
+warning • The left operand can't be null, so the right operand is never executed • lib/services/message_service.dart:253:68 • dead_null_aware_expression
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/widgets/common/loading_overlay.dart:23:33 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/widgets/custom/app_button.dart:121:55 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/widgets/custom/app_button.dart:126:44 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/widgets/custom/app_card.dart:33:56 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/widgets/custom/app_card.dart:38:42 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/widgets/custom/app_loading.dart:21:35 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/widgets/custom/app_loading.dart:36:35 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/widgets/custom/app_text_field.dart:63:46 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/widgets/custom/app_text_field.dart:95:82 • deprecated_member_use
+

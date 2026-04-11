@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_animate/flutter_animate.dart';
+import 'package:google_fonts/google_fonts.dart';
 import '../../services/group_service.dart';
 import '../../models/group_model.dart';
-import '../../models/enums.dart';
+import '../../config/app_colors.dart';
+import '../../widgets/custom/app_loading.dart';
 
-/// Group permissions management screen
 class GroupPermissionsScreen extends StatefulWidget {
   final GroupModel group;
 
@@ -28,9 +30,7 @@ class _GroupPermissionsScreenState extends State<GroupPermissionsScreen> {
   Future<void> _loadPermissions() async {
     setState(() => _isLoading = true);
     try {
-      final permissions = await _groupService.getGroupPermissions(
-        widget.group.id,
-      );
+      final permissions = await _groupService.getGroupPermissions(widget.group.id);
       final permMap = <String, bool>{};
       for (final perm in permissions) {
         permMap[perm['permission_type']] = perm['is_enabled'];
@@ -40,7 +40,8 @@ class _GroupPermissionsScreenState extends State<GroupPermissionsScreen> {
         _isLoading = false;
       });
     } catch (e) {
-      setState(() => _isLoading = false);
+      if (mounted) setState(() => _isLoading = false);
+      debugPrint('Error loading permissions: $e');
     }
   }
 
@@ -52,178 +53,295 @@ class _GroupPermissionsScreenState extends State<GroupPermissionsScreen> {
         permissions: _permissions,
       );
 
-      print('Permissions updated successfully');
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Permissions updated successfully')),
+        SnackBar(
+          content: const Text('Community protections successfully updated'),
+          backgroundColor: AppColors.success,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        ),
       );
       Navigator.pop(context);
     } catch (e) {
-      print('Error saving permissions: $e');
-      setState(() => _isSaving = false);
+      if (mounted) setState(() => _isSaving = false);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to update permissions: $e')),
+        SnackBar(
+          content: Text('Update failed: $e'),
+          backgroundColor: AppColors.error,
+          behavior: SnackBarBehavior.floating,
+        ),
       );
     }
   }
 
-  void _applyPreset(String preset) {
+  void _updatePermission(String key, bool value) {
     setState(() {
-      switch (preset) {
-        case 'messages_only':
-          _permissions['messages'] = true;
-          _permissions['video'] = false;
-          _permissions['files'] = false;
-          _permissions['media'] = false;
-          break;
-        case 'media_only':
-          _permissions['messages'] = false;
-          _permissions['video'] = true;
-          _permissions['files'] = true;
-          _permissions['media'] = true;
-          break;
-        case 'all':
-          _permissions['messages'] = true;
-          _permissions['video'] = true;
-          _permissions['files'] = true;
-          _permissions['media'] = true;
-          break;
-        case 'none':
-          _permissions['messages'] = false;
-          _permissions['video'] = false;
-          _permissions['files'] = false;
-          _permissions['media'] = false;
-          break;
-      }
+      _permissions[key] = value;
     });
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: Colors.white,
       appBar: AppBar(
-        title: const Text('Group Permissions'),
+        title: Text(
+          'Group protections',
+          style: GoogleFonts.outfit(fontWeight: FontWeight.bold),
+        ),
+        backgroundColor: Colors.white,
+        elevation: 0,
+        centerTitle: false,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
+          onPressed: () => Navigator.pop(context),
+        ),
         actions: [
           if (!_isLoading)
-            TextButton(
-              onPressed: _isSaving ? null : _savePermissions,
+            Padding(
+              padding: const EdgeInsets.only(right: 16),
               child: _isSaving
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Text('Save'),
+                  ? Center(child: Padding(padding: const EdgeInsets.all(12), child: AppLoading.circular(size: 20)))
+                  : TextButton(
+                      onPressed: _savePermissions,
+                      child: Text(
+                        'Apply',
+                        style: GoogleFonts.outfit(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                    ),
             ),
         ],
       ),
       body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
+          ? Center(child: AppLoading.circular())
           : ListView(
-              padding: const EdgeInsets.all(16),
+              physics: const BouncingScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(24, 8, 24, 40),
               children: [
-                // Quick Presets
-                const Text(
-                  'Quick Presets',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  children: [
-                    ActionChip(
-                      label: const Text('Messages Only'),
-                      onPressed: () => _applyPreset('messages_only'),
-                    ),
-                    ActionChip(
-                      label: const Text('Media Only'),
-                      onPressed: () => _applyPreset('media_only'),
-                    ),
-                    ActionChip(
-                      label: const Text('All'),
-                      onPressed: () => _applyPreset('all'),
-                    ),
-                    ActionChip(
-                      label: const Text('None'),
-                      onPressed: () => _applyPreset('none'),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 24),
-
-                // Individual Permissions
-                const Text(
-                  'Content Type Permissions',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 8),
-                Card(
+                _buildInsightCard(),
+                const SizedBox(height: 32),
+                _buildSectionHeader('Permitted Interactions'),
+                const SizedBox(height: 16),
+                Container(
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(28),
+                    border: Border.all(color: AppColors.border.withAlpha(40)),
+                    boxShadow: [
+                      BoxShadow(color: Colors.black.withAlpha(6), blurRadius: 20, offset: const Offset(0, 10)),
+                    ],
+                  ),
                   child: Column(
                     children: [
-                      SwitchListTile(
-                        title: Text(GroupPermissionType.messages.displayName),
-                        subtitle: Text(
-                          GroupPermissionType.messages.description,
-                        ),
-                        value: _permissions['messages'] ?? false,
-                        onChanged: (value) {
-                          setState(() => _permissions['messages'] = value);
-                        },
+                       _buildPermToggle(
+                        'Voice & Chat Messaging',
+                        'Allow members to broadcast text messages.',
+                        Icons.message_rounded,
+                        const Color(0xFF3B82F6),
+                        _permissions['messages'] ?? true,
+                        (v) => _updatePermission('messages', v),
                       ),
-                      const Divider(height: 1),
-                      SwitchListTile(
-                        title: Text(GroupPermissionType.video.displayName),
-                        subtitle: Text(GroupPermissionType.video.description),
-                        value: _permissions['video'] ?? false,
-                        onChanged: (value) {
-                          setState(() => _permissions['video'] = value);
-                        },
+                      _buildDivider(),
+                      _buildPermToggle(
+                        'Visual Images',
+                        'Enable photo sharing within the community.',
+                        Icons.image_rounded,
+                        const Color(0xFF8B5CF6),
+                        _permissions['media'] ?? true,
+                        (v) => _updatePermission('media', v),
                       ),
-                      const Divider(height: 1),
-                      SwitchListTile(
-                        title: Text(GroupPermissionType.files.displayName),
-                        subtitle: Text(GroupPermissionType.files.description),
-                        value: _permissions['files'] ?? false,
-                        onChanged: (value) {
-                          setState(() => _permissions['files'] = value);
-                        },
+                      _buildDivider(),
+                      _buildPermToggle(
+                        'Video Content',
+                        'Allow members to upload and play video files.',
+                        Icons.videocam_rounded,
+                        const Color(0xFFEC4899),
+                        _permissions['video'] ?? true,
+                        (v) => _updatePermission('video', v),
                       ),
-                      const Divider(height: 1),
-                      SwitchListTile(
-                        title: Text(GroupPermissionType.media.displayName),
-                        subtitle: Text(GroupPermissionType.media.description),
-                        value: _permissions['media'] ?? false,
-                        onChanged: (value) {
-                          setState(() => _permissions['media'] = value);
-                        },
+                      _buildDivider(),
+                      _buildPermToggle(
+                        'Digital Documents',
+                        'Enable PDF and document sharing capability.',
+                        Icons.description_rounded,
+                        const Color(0xFFF59E0B),
+                        _permissions['files'] ?? true,
+                        (v) => _updatePermission('files', v),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 32),
+                if (widget.group.visibility == 'public') _buildPublicWarning(),
+              ],
+            ),
+    );
+  }
 
-                // Info Card
-                Card(
-                  color: Colors.blue[50],
-                  child: const Padding(
-                    padding: EdgeInsets.all(16),
-                    child: Row(
-                      children: [
-                        Icon(Icons.info_outline, color: Colors.blue),
-                        SizedBox(width: 12),
-                        Expanded(
-                          child: Text(
-                            'These settings apply to all members. Individual member permissions can override these settings.',
-                            style: TextStyle(fontSize: 12),
-                          ),
-                        ),
-                      ],
-                    ),
+  Widget _buildSectionHeader(String title) {
+    return Text(
+      title.toUpperCase(),
+      style: GoogleFonts.outfit(
+        fontSize: 12,
+        fontWeight: FontWeight.w800,
+        color: AppColors.textMuted,
+        letterSpacing: 1.2,
+      ),
+    ).animate().fadeIn(duration: 400.ms).slideX(begin: -0.05, end: 0);
+  }
+
+  Widget _buildInsightCard() {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: AppColors.primary.withAlpha(15),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: AppColors.primary.withAlpha(30)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: AppColors.primary.withAlpha(20),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(Icons.shield_rounded, color: AppColors.primary, size: 20),
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Administrative Control',
+                  style: GoogleFonts.outfit(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.primary,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Guardians and high-level admins bypass these restrictions and maintain full operational access.',
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 13,
+                    color: AppColors.primary.withAlpha(200),
+                    height: 1.5,
                   ),
                 ),
               ],
             ),
+          ),
+        ],
+      ),
+    ).animate().fadeIn(duration: 600.ms).slideY(begin: 0.1, end: 0);
+  }
+
+  Widget _buildPermToggle(String title, String subtitle, IconData icon, Color iconColor, bool value, ValueChanged<bool> onChanged) {
+    return SwitchListTile(
+      value: value,
+      onChanged: onChanged,
+      activeTrackColor: AppColors.primary,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+      title: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: iconColor.withAlpha(15),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Icon(icon, color: iconColor, size: 22),
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: GoogleFonts.outfit(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 12,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
+  }
+
+  Widget _buildDivider() {
+    return Padding(
+      padding: const EdgeInsets.only(left: 72),
+      child: Divider(height: 1, color: AppColors.border.withAlpha(30)),
+    );
+  }
+
+  Widget _buildPublicWarning() {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.orange.withAlpha(15),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: Colors.orange.withAlpha(30)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: Colors.orange.withAlpha(20),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(Icons.public_rounded, color: Colors.orange, size: 20),
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Public Network Warning',
+                  style: GoogleFonts.outfit(
+                    fontSize: 15,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.orange,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'As a public community, these restrictions will influence the experience for all visiting members.',
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 13,
+                    color: Colors.orange.withAlpha(200),
+                    height: 1.5,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ).animate().fadeIn(delay: 500.ms);
   }
 }

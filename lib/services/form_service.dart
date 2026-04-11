@@ -1,4 +1,5 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:flutter/foundation.dart';
 import '../config/supabase_config.dart';
 import '../models/form_model.dart';
 import '../models/form_field_model.dart';
@@ -65,27 +66,21 @@ class FormService {
   /// Get form by ID with fields
   Future<Map<String, dynamic>?> getFormWithFields(String formId) async {
     try {
-      // Get form
-      final formData = await _client
+      final data = await _client
           .from('forms')
-          .select()
+          .select('*, form_fields(*)')
           .eq('id', formId)
+          .order('field_order', ascending: true, referencedTable: 'form_fields')
           .single();
 
-      // Get fields
-      final fieldsData = await _client
-          .from('form_fields')
-          .select()
-          .eq('form_id', formId)
-          .order('field_order', ascending: true);
-
       return {
-        'form': FormModel.fromJson(formData),
-        'fields': (fieldsData as List)
+        'form': FormModel.fromJson(data),
+        'fields': (data['form_fields'] as List)
             .map((json) => FormFieldModel.fromJson(json))
             .toList(),
       };
     } catch (e) {
+      debugPrint('FormService Error: $e');
       return null;
     }
   }

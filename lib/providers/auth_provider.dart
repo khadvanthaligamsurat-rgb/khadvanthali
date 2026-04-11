@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import '../models/user_model.dart';
 import '../services/auth_service.dart';
+import '../services/onesignal_service.dart';
 
 /// Authentication state provider
 class AuthProvider with ChangeNotifier {
@@ -45,6 +46,7 @@ class AuthProvider with ChangeNotifier {
 
             if (_currentUser != null) {
               await _authService.updateLastLogin();
+              await OneSignalService().setExternalUserId(_currentUser!.id);
             }
             _error = null;
           } catch (e) {
@@ -54,6 +56,7 @@ class AuthProvider with ChangeNotifier {
             notifyListeners();
           }
         } else if (authState.event.name == 'SIGNED_OUT') {
+          OneSignalService().removeExternalUserId();
           _currentUser = null;
           _error = null;
           _isLoading = false;
@@ -85,6 +88,7 @@ class AuthProvider with ChangeNotifier {
         );
         if (_currentUser != null) {
           await _authService.updateLastLogin();
+          await OneSignalService().setExternalUserId(_currentUser!.id);
         }
       }
     } catch (e) {
@@ -108,6 +112,7 @@ class AuthProvider with ChangeNotifier {
       // For mobile, user will be populated
       if (_currentUser != null) {
         await _authService.updateLastLogin();
+        await OneSignalService().setExternalUserId(_currentUser!.id);
       }
 
       _isLoading = false;
@@ -127,6 +132,7 @@ class AuthProvider with ChangeNotifier {
     notifyListeners();
 
     try {
+      await OneSignalService().removeExternalUserId();
       await _authService.signOut();
       _currentUser = null;
     } catch (e) {
@@ -163,5 +169,50 @@ class AuthProvider with ChangeNotifier {
   void clearError() {
     _error = null;
     notifyListeners();
+  }
+
+  /// Update user profile
+  Future<bool> updateProfile({String? fullName, String? profileImageUrl}) async {
+    _isLoading = true;
+    _error = null;
+    notifyListeners();
+
+    try {
+      _currentUser = await _authService.updateProfile(
+        fullName: fullName,
+        profileImageUrl: profileImageUrl,
+      );
+      _isLoading = false;
+      notifyListeners();
+      return true;
+    } catch (e) {
+      _error = e.toString();
+      _isLoading = false;
+      notifyListeners();
+      return false;
+    }
+  }
+
+  /// Update profile image
+  Future<bool> updateProfileImage(dynamic fileBytes, String fileName) async {
+    _isLoading = true;
+    _error = null;
+    notifyListeners();
+
+    try {
+      final String publicUrl = await _authService.updateProfileImage(
+        fileBytes,
+        fileName,
+      );
+      _currentUser = _currentUser?.copyWith(profileImageUrl: publicUrl);
+      _isLoading = false;
+      notifyListeners();
+      return true;
+    } catch (e) {
+      _error = e.toString();
+      _isLoading = false;
+      notifyListeners();
+      return false;
+    }
   }
 }

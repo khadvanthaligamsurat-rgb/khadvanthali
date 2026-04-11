@@ -1,13 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:flutter_animate/flutter_animate.dart';
+import 'package:google_fonts/google_fonts.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/group_service.dart';
 import '../../services/user_service.dart';
 import '../../models/group_model.dart';
 import '../../models/user_model.dart';
 import '../../models/enums.dart';
+import '../../config/app_colors.dart';
+import '../../widgets/custom/app_button.dart';
+import '../../widgets/custom/app_loading.dart';
+import '../../widgets/custom/app_text_field.dart';
 
-/// Group members management screen (admin only)
 class GroupMembersManagementScreen extends StatefulWidget {
   final GroupModel group;
 
@@ -34,15 +39,15 @@ class _GroupMembersManagementScreenState
   Future<void> _loadMembers() async {
     setState(() => _isLoading = true);
     try {
-      final members = await _groupService.getGroupMembersWithRoles(
-        widget.group.id,
-      );
-      setState(() {
-        _members = members;
-        _isLoading = false;
-      });
+      final members = await _groupService.getGroupMembersWithRoles(widget.group.id);
+      if (mounted) {
+        setState(() {
+          _members = members;
+          _isLoading = false;
+        });
+      }
     } catch (e) {
-      setState(() => _isLoading = false);
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
@@ -50,25 +55,15 @@ class _GroupMembersManagementScreenState
     final newRole = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Change Role'),
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+        title: Text('Reassign Role', style: GoogleFonts.outfit(fontWeight: FontWeight.bold)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            ListTile(
-              title: Text(GroupMemberRole.admin.displayName),
-              subtitle: Text(GroupMemberRole.admin.description),
-              onTap: () => Navigator.pop(context, 'admin'),
-            ),
-            ListTile(
-              title: Text(GroupMemberRole.member.displayName),
-              subtitle: Text(GroupMemberRole.member.description),
-              onTap: () => Navigator.pop(context, 'member'),
-            ),
-            ListTile(
-              title: Text(GroupMemberRole.restricted.displayName),
-              subtitle: Text(GroupMemberRole.restricted.description),
-              onTap: () => Navigator.pop(context, 'restricted'),
-            ),
+            _buildRoleOption(context, GroupMemberRole.admin, 'admin'),
+            _buildRoleOption(context, GroupMemberRole.member, 'member'),
+            _buildRoleOption(context, GroupMemberRole.restricted, 'restricted'),
           ],
         ),
       ),
@@ -77,44 +72,92 @@ class _GroupMembersManagementScreenState
     if (newRole == null || newRole == currentRole) return;
 
     try {
-      final currentUserId = context.read<AuthProvider>().currentUser!.id;
+      final authProvider = context.read<AuthProvider>();
+      final currentUser = authProvider.currentUser;
+      if (currentUser == null) return;
+
       await _groupService.updateMemberRole(
         groupId: widget.group.id,
         userId: userId,
         role: newRole,
-        assignedBy: currentUserId,
+        assignedBy: currentUser.id,
       );
 
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Role updated successfully')),
+        SnackBar(
+          content: const Text('Member role successfully reassigned'),
+          backgroundColor: AppColors.success,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        ),
       );
       _loadMembers();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Failed to update role: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Reassignment failed: $e'), backgroundColor: AppColors.error),
+      );
     }
+  }
+
+  Widget _buildRoleOption(BuildContext context, GroupMemberRole role, String value) {
+    return InkWell(
+      onTap: () => Navigator.pop(context, value),
+      borderRadius: BorderRadius.circular(16),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: AppColors.primary.withAlpha(20),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(Icons.shield_rounded, color: AppColors.primary, size: 20),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    role.displayName,
+                    style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 16),
+                  ),
+                  Text(
+                    role.description,
+                    style: GoogleFonts.plusJakartaSans(fontSize: 12, color: AppColors.textSecondary),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Future<void> _removeMember(String userId, String userName) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Remove Member'),
-        content: Text(
-          'Are you sure you want to remove $userName from the group?',
-        ),
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+        title: Text('Remove Member', style: GoogleFonts.outfit(fontWeight: FontWeight.bold)),
+        content: Text('Are you sure you want to exclude $userName from this community?',
+            style: GoogleFonts.plusJakartaSans(color: AppColors.textSecondary)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
+            child: Text('Cancel', style: GoogleFonts.plusJakartaSans(color: AppColors.textSecondary)),
           ),
-          TextButton(
+          AppButton(
+            text: 'Exclude',
+            backgroundColor: AppColors.error,
+            isFullWidth: false,
             onPressed: () => Navigator.pop(context, true),
-            style: TextButton.styleFrom(foregroundColor: Colors.red),
-            child: const Text('Remove'),
           ),
         ],
       ),
@@ -123,184 +166,25 @@ class _GroupMembersManagementScreenState
     if (confirmed != true) return;
 
     try {
-      await _groupService.removeUserFromGroup(
-        groupId: widget.group.id,
-        userId: userId,
-      );
+      await _groupService.removeUserFromGroup(groupId: widget.group.id, userId: userId);
 
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Member removed successfully')),
+        const SnackBar(content: Text('Member successfully removed'), backgroundColor: Colors.black87),
       );
       _loadMembers();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Failed to remove member: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Removal failed: $e'), backgroundColor: AppColors.error),
+      );
     }
   }
 
-  Future<void> _managePermissions(String userId, String userName) async {
-    final member = _members.firstWhere((m) => m['user_id'] == userId);
-
-    // Helper to get tristate value (true=allowed, false=denied, null=inherit)
-    // For UI simplicity, we'll use switches for Allow/Deny and a Reset button
-    // But wait, "False" overrides group "True".
-    // And "True" overrides group "False".
-    // If null, it follows group.
-
-    // Let's use 3-state if possible, or just Show current effective state?
-    // User wants to CHANGE.
-    // Let's just show local overrides.
-
-    bool? canSendMessages = member['can_send_messages'];
-    bool? canSendVideo = member['can_send_video'];
-    bool? canSendFiles = member['can_send_files'];
-    bool? canSendImages = member['can_send_images'];
-
-    await showDialog(
-      context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setState) {
-          return AlertDialog(
-            title: Text('Permissions: $userName'),
-            content: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Text(
-                    'Override group settings for this user.',
-                    style: TextStyle(fontSize: 12, color: Colors.grey),
-                  ),
-                  const SizedBox(height: 16),
-                  _buildPermissionSwitch(
-                    'Messages',
-                    canSendMessages,
-                    (val) => setState(() => canSendMessages = val),
-                  ),
-                  _buildPermissionSwitch(
-                    'Video',
-                    canSendVideo,
-                    (val) => setState(() => canSendVideo = val),
-                  ),
-                  _buildPermissionSwitch(
-                    'Files',
-                    canSendFiles,
-                    (val) => setState(() => canSendFiles = val),
-                  ),
-                  _buildPermissionSwitch(
-                    'Images',
-                    canSendImages,
-                    (val) => setState(() => canSendImages = val),
-                  ),
-                  const SizedBox(height: 8),
-                  OutlinedButton.icon(
-                    icon: const Icon(Icons.restore),
-                    label: const Text('Reset to Group Defaults'),
-                    onPressed: () {
-                      setState(() {
-                        canSendMessages = null;
-                        canSendVideo = null;
-                        canSendFiles = null;
-                        canSendImages = null;
-                      });
-                    },
-                  ),
-                ],
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('Cancel'),
-              ),
-              ElevatedButton(
-                onPressed: () async {
-                  try {
-                    // Check if all are null, then call reset
-                    if (canSendMessages == null &&
-                        canSendVideo == null &&
-                        canSendFiles == null &&
-                        canSendImages == null) {
-                      await _groupService.resetMemberPermissions(
-                        groupId: widget.group.id,
-                        userId: userId,
-                      );
-                    } else {
-                      await _groupService.updateMemberPermissions(
-                        groupId: widget.group.id,
-                        userId: userId,
-                        canSendMessages: canSendMessages,
-                        canSendVideo: canSendVideo,
-                        canSendFiles: canSendFiles,
-                        canSendImages: canSendImages,
-                      );
-                    }
-                    if (!mounted) return;
-                    Navigator.pop(context);
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Permissions updated')),
-                    );
-                    _loadMembers();
-                  } catch (e) {
-                    ScaffoldMessenger.of(
-                      context,
-                    ).showSnackBar(SnackBar(content: Text('Error: $e')));
-                  }
-                },
-                child: const Text('Save'),
-              ),
-            ],
-          );
-        },
-      ),
-    );
-  }
-
-  Widget _buildPermissionSwitch(
-    String label,
-    bool? value,
-    Function(bool?) onChanged,
-  ) {
-    // Value: null = default (grey?), true = on, false = off
-    // Tristate switch or Dropdown? Dropdown is clearer.
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(label),
-          DropdownButton<bool?>(
-            value: value,
-            items: const [
-              DropdownMenuItem(value: null, child: Text('Default')),
-              DropdownMenuItem(
-                value: true,
-                child: Text('Allow', style: TextStyle(color: Colors.green)),
-              ),
-              DropdownMenuItem(
-                value: false,
-                child: Text('Deny', style: TextStyle(color: Colors.red)),
-              ),
-            ],
-            onChanged: onChanged,
-            underline: Container(),
-          ),
-        ],
-      ),
-    );
-  }
-
   Future<void> _addMembers() async {
-    // Load available users
     final availableUsers = await _userService.getApprovedUsers();
-    final currentMemberIds = _members
-        .map((m) => m['user_id'] as String)
-        .toSet();
-    final usersToAdd = availableUsers
-        .where((u) => !currentMemberIds.contains(u.id))
-        .toList();
+    final currentMemberIds = _members.map((m) => m['user_id'] as String).toSet();
+    final usersToAdd = availableUsers.where((u) => !currentMemberIds.contains(u.id)).toList();
 
     if (!mounted) return;
 
@@ -320,149 +204,203 @@ class _GroupMembersManagementScreenState
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('${selectedUsers.length} member(s) added successfully'),
+          content: Text('Successfully onboarded ${selectedUsers.length} member(s)'),
+          backgroundColor: AppColors.success,
         ),
       );
       _loadMembers();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Failed to add members: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Onboarding failed: $e'), backgroundColor: AppColors.error),
+      );
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final currentUserId = context.read<AuthProvider>().currentUser!.id;
+    final authProvider = context.read<AuthProvider>();
+    final currentUserId = authProvider.currentUser?.id;
 
     return Scaffold(
+      backgroundColor: Colors.white,
       appBar: AppBar(
-        title: const Text('Manage Members'),
+        title: Text(
+          'Community oversight',
+          style: GoogleFonts.outfit(fontWeight: FontWeight.bold),
+        ),
+        backgroundColor: Colors.white,
+        elevation: 0,
+        centerTitle: false,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
+          onPressed: () => Navigator.pop(context),
+        ),
         actions: [
-          // Only show add members for limited groups
-          if (widget.group.isLimited)
-            IconButton(
-              icon: const Icon(Icons.person_add),
-              onPressed: _addMembers,
-              tooltip: 'Add Members',
+          if (widget.group.visibility == 'limited')
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: IconButton(
+                icon: Container(
+                  padding: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(color: AppColors.primary.withAlpha(20), shape: BoxShape.circle),
+                  child: const Icon(Icons.person_add_rounded, color: AppColors.primary, size: 24),
+                ),
+                onPressed: _addMembers,
+                tooltip: 'Enlist Members',
+              ),
             ),
         ],
       ),
       body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : ListView.builder(
-              padding: const EdgeInsets.all(16),
-              itemCount: _members.length,
-              itemBuilder: (context, index) {
-                final member = _members[index];
-                final user = member['users'];
-                final role = member['role'] as String;
-                final userId = member['user_id'] as String;
-                final isCurrentUser = userId == currentUserId;
+          ? Center(child: AppLoading.circular())
+          : RefreshIndicator(
+              color: AppColors.primary,
+              backgroundColor: Colors.white,
+              onRefresh: _loadMembers,
+              child: ListView.builder(
+                physics: const BouncingScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
+                itemCount: _members.length,
+                itemBuilder: (context, index) {
+                  final member = _members[index];
+                  final user = member['users'];
+                  final role = member['role'] as String;
+                  final userId = member['user_id'] as String;
+                  final isCurrentUser = userId == currentUserId;
 
-                return Card(
-                  margin: const EdgeInsets.only(bottom: 8),
-                  child: ListTile(
-                    leading: CircleAvatar(
-                      backgroundImage: user['profile_image_url'] != null
-                          ? NetworkImage(user['profile_image_url'])
-                          : null,
-                      child: user['profile_image_url'] == null
-                          ? Text(
-                              (user['full_name'] ?? user['email'])[0]
-                                  .toUpperCase(),
-                            )
-                          : null,
-                    ),
-                    title: Text(user['full_name'] ?? user['email']),
-                    subtitle: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(user['email']),
-                        const SizedBox(height: 4),
-                        Chip(
-                          label: Text(
-                            role == 'admin'
-                                ? 'Admin'
-                                : role == 'restricted'
-                                ? 'Restricted'
-                                : 'Member',
-                          ),
-                          backgroundColor: role == 'admin'
-                              ? Colors.blue
-                              : role == 'restricted'
-                              ? Colors.orange
-                              : Colors.grey[300],
-                          labelStyle: TextStyle(
-                            color: role == 'admin' ? Colors.white : null,
-                            fontSize: 12,
-                          ),
-                        ),
+                  return Container(
+                    margin: const EdgeInsets.only(bottom: 12),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: AppColors.border.withAlpha(40)),
+                      boxShadow: [
+                        BoxShadow(color: Colors.black.withAlpha(4), blurRadius: 10, offset: const Offset(0, 4)),
                       ],
                     ),
-                    trailing: isCurrentUser
-                        ? null
-                        : PopupMenuButton<String>(
-                            onSelected: (action) {
-                              if (action == 'change_role') {
-                                _changeRole(userId, role);
-                              } else if (action == 'manage_permissions') {
-                                _managePermissions(
-                                  userId,
-                                  user['full_name'] ?? user['email'],
-                                );
-                              } else if (action == 'remove') {
-                                _removeMember(
-                                  userId,
-                                  user['full_name'] ?? user['email'],
-                                );
-                              }
-                            },
-                            itemBuilder: (context) => [
-                              const PopupMenuItem(
-                                value: 'change_role',
-                                child: Row(
-                                  children: [
-                                    Icon(Icons.swap_horiz),
-                                    SizedBox(width: 8),
-                                    Text('Change Role'),
-                                  ],
-                                ),
-                              ),
-                              const PopupMenuItem(
-                                value: 'manage_permissions',
-                                child: Row(
-                                  children: [
-                                    Icon(Icons.security),
-                                    SizedBox(width: 8),
-                                    Text('Manage Permissions'),
-                                  ],
-                                ),
-                              ),
-                              const PopupMenuItem(
-                                value: 'remove',
-                                child: Row(
-                                  children: [
-                                    Icon(
-                                      Icons.remove_circle,
-                                      color: Colors.red,
+                    child: ListTile(
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                      leading: Container(
+                        width: 48,
+                        height: 48,
+                        decoration: BoxDecoration(
+                          color: AppColors.primary.withAlpha(15),
+                          shape: BoxShape.circle,
+                        ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(24),
+                          child: user['profile_image_url'] != null
+                              ? Image.network(user['profile_image_url'], fit: BoxFit.cover)
+                              : Center(
+                                  child: Text(
+                                    (user['full_name'] ?? user['email'])[0].toUpperCase(),
+                                    style: GoogleFonts.outfit(
+                                      color: AppColors.primary,
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 18,
                                     ),
-                                    SizedBox(width: 8),
-                                    Text(
-                                      'Remove',
-                                      style: TextStyle(color: Colors.red),
-                                    ),
-                                  ],
+                                  ),
                                 ),
+                        ),
+                      ),
+                      title: Text(
+                        user['full_name'] ?? 'Community Member',
+                        style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 16),
+                      ),
+                      subtitle: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(user['email'], style: GoogleFonts.plusJakartaSans(fontSize: 12)),
+                          const SizedBox(height: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: _getRoleColor(role).withAlpha(20),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              _getRoleLabel(role).toUpperCase(),
+                              style: GoogleFonts.outfit(
+                                fontSize: 9,
+                                fontWeight: FontWeight.w900,
+                                color: _getRoleColor(role),
+                                letterSpacing: 0.8,
                               ),
-                            ],
+                            ),
                           ),
-                  ),
-                );
-              },
+                        ],
+                      ),
+                      trailing: isCurrentUser
+                          ? Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: AppColors.background,
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text('YOU', style: GoogleFonts.outfit(fontSize: 10, fontWeight: FontWeight.bold, color: AppColors.textMuted)),
+                            )
+                          : PopupMenuButton<String>(
+                              icon: const Icon(Icons.more_vert_rounded, color: AppColors.textMuted),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                              onSelected: (action) {
+                                if (action == 'change_role') {
+                                  _changeRole(userId, role);
+                                } else if (action == 'remove') {
+                                  _removeMember(userId, user['full_name'] ?? user['email']);
+                                }
+                              },
+                              itemBuilder: (context) => [
+                                PopupMenuItem(
+                                  value: 'change_role',
+                                  child: Row(
+                                    children: [
+                                      const Icon(Icons.shield_outlined, size: 20),
+                                      const SizedBox(width: 12),
+                                      Text('Reassign Role', style: GoogleFonts.plusJakartaSans(fontSize: 14)),
+                                    ],
+                                  ),
+                                ),
+                                PopupMenuItem(
+                                  value: 'remove',
+                                  child: Row(
+                                    children: [
+                                      const Icon(Icons.person_remove_outlined, size: 20, color: AppColors.error),
+                                      const SizedBox(width: 12),
+                                      Text('Exclude Member', style: GoogleFonts.plusJakartaSans(fontSize: 14, color: AppColors.error)),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                    ),
+                  ).animate().fadeIn(delay: (index * 50).ms).slideX(begin: 0.05, end: 0);
+                },
+              ),
             ),
     );
+  }
+
+  Color _getRoleColor(String role) {
+    switch (role) {
+      case 'admin':
+        return Colors.blueAccent;
+      case 'restricted':
+        return Colors.orangeAccent;
+      default:
+        return AppColors.textSecondary;
+    }
+  }
+
+  String _getRoleLabel(String role) {
+    switch (role) {
+      case 'admin':
+        return 'Guardian';
+      case 'restricted':
+        return 'Restricted';
+      default:
+        return 'Standard Member';
+    }
   }
 }
 
@@ -511,36 +449,32 @@ class _AddMembersDialogState extends State<_AddMembersDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Add Members'),
+      backgroundColor: Colors.white,
+      surfaceTintColor: Colors.white,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+      title: Text('Onboard Members', style: GoogleFonts.outfit(fontWeight: FontWeight.bold)),
       content: SizedBox(
         width: double.maxFinite,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            // Search field
-            TextField(
+            AppTextField(
+              label: 'Search Catalog',
               controller: _searchController,
-              decoration: InputDecoration(
-                hintText: 'Search by name or email...',
-                prefixIcon: const Icon(Icons.search),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 12,
-                ),
-              ),
+              hint: 'Search by name or email...',
+              prefixIcon: Icons.search_rounded,
             ),
-            const SizedBox(height: 16),
-            // User list
-            Expanded(
+            const SizedBox(height: 20),
+            Flexible(
               child: _filteredUsers.isEmpty
                   ? Center(
-                      child: Text(
-                        _searchController.text.isEmpty
-                            ? 'No users available to add'
-                            : 'No users found',
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 40),
+                        child: Text(
+                          _searchController.text.isEmpty ? 'All approved users are already enlisted.' : 'No matching users discovered.',
+                          textAlign: TextAlign.center,
+                          style: GoogleFonts.plusJakartaSans(color: AppColors.textMuted),
+                        ),
                       ),
                     )
                   : ListView.builder(
@@ -550,18 +484,23 @@ class _AddMembersDialogState extends State<_AddMembersDialog> {
                         final user = _filteredUsers[index];
                         final isSelected = _selectedUsers.contains(user);
                         return CheckboxListTile(
-                          title: Text(user.fullName ?? user.email),
-                          subtitle: Text(user.email),
-                          secondary: CircleAvatar(
-                            backgroundImage: user.profileImageUrl != null
-                                ? NetworkImage(user.profileImageUrl!)
-                                : null,
-                            child: user.profileImageUrl == null
-                                ? Text(
-                                    (user.fullName ?? user.email)[0]
-                                        .toUpperCase(),
-                                  )
-                                : null,
+                          activeColor: AppColors.primary,
+                          checkboxShape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                          title: Text(
+                            user.fullName ?? user.email,
+                            style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 14),
+                          ),
+                          subtitle: Text(user.email, style: GoogleFonts.plusJakartaSans(fontSize: 11)),
+                          secondary: Container(
+                            width: 36,
+                            height: 36,
+                            decoration: BoxDecoration(color: AppColors.primary.withAlpha(15), shape: BoxShape.circle),
+                            child: Center(
+                              child: Text(
+                                (user.fullName ?? user.email)[0].toUpperCase(),
+                                style: GoogleFonts.outfit(color: AppColors.primary, fontWeight: FontWeight.bold, fontSize: 14),
+                              ),
+                            ),
                           ),
                           value: isSelected,
                           onChanged: (checked) {
@@ -581,17 +520,27 @@ class _AddMembersDialogState extends State<_AddMembersDialog> {
         ),
       ),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
-        ElevatedButton(
-          onPressed: _selectedUsers.isEmpty
-              ? null
-              : () => Navigator.pop(context, _selectedUsers.toList()),
-          child: Text('Add (${_selectedUsers.length})'),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: Row(
+            children: [
+              Expanded(
+                child: TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: Text('Cancel', style: GoogleFonts.plusJakartaSans(color: AppColors.textSecondary)),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: AppButton(
+                  text: 'Add (${_selectedUsers.length})',
+                  onPressed: _selectedUsers.isEmpty ? null : () => Navigator.pop(context, _selectedUsers.toList()),
+                ),
+              ),
+            ],
+          ),
         ),
       ],
-    );
+    ).animate().scale(duration: 400.ms, curve: Curves.easeOutBack);
   }
 }

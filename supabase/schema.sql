@@ -1,46 +1,89 @@
 -- =====================================================
 -- FAMILY & COMMUNITY MANAGEMENT PLATFORM
--- Supabase Database Schema
+-- Final Consolidated Database Schema (Simplified Permissions - RLS DISABLED)
 -- =====================================================
 
--- Enable UUID extension
+-- =====================================================
+-- 0. CLEANUP (Idempotent Reset)
+-- =====================================================
+
+DROP TABLE IF EXISTS public.form_response_values CASCADE;
+DROP TABLE IF EXISTS public.form_responses CASCADE;
+DROP TABLE IF EXISTS public.form_fields CASCADE;
+DROP TABLE IF EXISTS public.forms CASCADE;
+DROP TABLE IF EXISTS public.advertisements CASCADE;
+DROP TABLE IF EXISTS public.message_read_receipts CASCADE;
+DROP TABLE IF EXISTS public.message_reactions CASCADE;
+DROP TABLE IF EXISTS public.messages CASCADE;
+DROP TABLE IF EXISTS public.group_permissions CASCADE;
+DROP TABLE IF EXISTS public.group_members CASCADE;
+DROP TABLE IF EXISTS public.groups CASCADE;
+DROP TABLE IF EXISTS public.approval_requests CASCADE;
+DROP TABLE IF EXISTS public.family_members CASCADE;
+DROP TABLE IF EXISTS public.families CASCADE;
+DROP TABLE IF EXISTS public.users CASCADE;
+
+DROP TYPE IF EXISTS public.user_role CASCADE;
+DROP TYPE IF EXISTS public.approval_status CASCADE;
+DROP TYPE IF EXISTS public.education_level CASCADE;
+DROP TYPE IF EXISTS public.marital_status CASCADE;
+DROP TYPE IF EXISTS public.blood_group CASCADE;
+DROP TYPE IF EXISTS public.field_type CASCADE;
+DROP TYPE IF EXISTS public.file_type CASCADE;
+DROP TYPE IF EXISTS public.group_visibility CASCADE;
+DROP TYPE IF EXISTS public.group_permission_type CASCADE;
+DROP TYPE IF EXISTS public.group_member_role CASCADE;
+
+-- Cleanup external objects (Safely)
+DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
+
+-- Robust suppression for storage policies to avoid permission and "already exists" errors
+DO $$
+BEGIN
+    EXECUTE 'DROP POLICY IF EXISTS "Public Read Objects" ON storage.objects';
+    EXECUTE 'DROP POLICY IF EXISTS "Auth Upload Objects" ON storage.objects';
+    EXECUTE 'DROP POLICY IF EXISTS "Owner Manage Objects" ON storage.objects';
+    EXECUTE 'DROP POLICY IF EXISTS "Storage access" ON storage.objects';
+    EXECUTE 'DROP POLICY IF EXISTS "Storage upload" ON storage.objects';
+    EXECUTE 'DROP POLICY IF EXISTS "Storage manage" ON storage.objects';
+    EXECUTE 'DROP POLICY IF EXISTS "Allow All" ON storage.objects';
+EXCEPTION
+    WHEN others THEN NULL;
+END $$;
+
+-- =====================================================
+-- 1. EXTENSIONS
+-- =====================================================
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
+CREATE EXTENSION IF NOT EXISTS "pgcrypto";
 
 -- =====================================================
--- ENUMS
+-- 2. ENUMS
 -- =====================================================
 
--- User roles with strict hierarchy
 CREATE TYPE user_role AS ENUM ('developer', 'head_admin', 'admin', 'user');
-
--- User approval status
 CREATE TYPE approval_status AS ENUM ('pending', 'approved', 'rejected');
-
--- Education levels
 CREATE TYPE education_level AS ENUM ('no_study', 'school', 'college', 'degree');
-
--- Marital status
-CREATE TYPE marital_status AS ENUM ('single', 'married', 'divorced', 'widowed');
-
--- Blood groups
+CREATE TYPE marital_status AS ENUM ('unmarried', 'married');
 CREATE TYPE blood_group AS ENUM ('A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-');
-
--- Form field types
 CREATE TYPE field_type AS ENUM ('text', 'dropdown', 'boolean', 'file');
-
--- File types for form uploads
 CREATE TYPE file_type AS ENUM ('pdf', 'image', 'any');
+CREATE TYPE group_visibility AS ENUM ('public', 'limited');
+CREATE TYPE group_permission_type AS ENUM ('messages', 'video', 'files', 'media');
+CREATE TYPE group_member_role AS ENUM ('admin', 'member', 'restricted');
 
 -- =====================================================
--- TABLES
+-- 3. TABLES
 -- =====================================================
 
--- Users table (linked to Supabase Auth)
+-- 1. Users table
 CREATE TABLE users (
     id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
     email TEXT UNIQUE NOT NULL,
     role user_role DEFAULT 'user' NOT NULL,
     status approval_status DEFAULT 'pending' NOT NULL,
+    full_name TEXT,
+    profile_image_url TEXT,
     is_family_head BOOLEAN DEFAULT NULL,
     family_head_id UUID REFERENCES users(id) ON DELETE SET NULL,
     created_at TIMESTAMPTZ DEFAULT NOW() NOT NULL,
@@ -48,52 +91,40 @@ CREATE TABLE users (
     last_login_at TIMESTAMPTZ
 );
 
--- Families table (family head registration data)
+-- 2. Families table
 CREATE TABLE families (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     user_id UUID UNIQUE NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    email TEXT NOT NULL,
-    first_name TEXT NOT NULL,
-    surname TEXT NOT NULL,
-    date_of_birth DATE NOT NULL,
-    father_name TEXT NOT NULL,
-    mother_name TEXT NOT NULL,
+    full_name TEXT NOT NULL,
     mobile_number TEXT NOT NULL,
+    date_of_birth DATE NOT NULL,
+    gender TEXT NOT NULL,
+    blood_group blood_group,
     address TEXT NOT NULL,
-    blood_group blood_group NOT NULL,
+    city TEXT NOT NULL,
+    state TEXT NOT NULL,
+    pincode TEXT NOT NULL,
+    native_village TEXT NOT NULL,
     profession TEXT NOT NULL,
     education_level education_level NOT NULL,
     degree_name TEXT,
     marital_status marital_status NOT NULL,
-    partner_first_name TEXT,
-    partner_surname TEXT,
-    partner_dob DATE,
-    partner_father_name TEXT,
-    partner_mother_name TEXT,
-    partner_mobile TEXT,
-    partner_blood_group blood_group,
-    partner_profession TEXT,
-    partner_education_level education_level,
-    partner_degree_name TEXT,
+    partner_name TEXT,
+    marriage_date DATE,
     profile_image_url TEXT,
     created_at TIMESTAMPTZ DEFAULT NOW() NOT NULL,
     updated_at TIMESTAMPTZ DEFAULT NOW() NOT NULL,
 
-    -- Constraints
     CONSTRAINT degree_name_required CHECK (
-        (education_level = 'degree' AND degree_name IS NOT NULL) OR
-        (education_level != 'degree')
+        (education_level = 'degree' AND degree_name IS NOT NULL) OR (education_level != 'degree')
     ),
-    CONSTRAINT partner_details_required CHECK (
-        (marital_status = 'married' AND
-         partner_first_name IS NOT NULL AND
-         partner_surname IS NOT NULL AND
-         partner_dob IS NOT NULL) OR
-        (marital_status != 'married')
-    )
+    CONSTRAINT partner_name_required CHECK (
+        (marital_status = 'married' AND partner_name IS NOT NULL) OR (marital_status != 'married')
+    ),
+    CONSTRAINT gender_valid CHECK (gender IN ('Male', 'Female', 'Other'))
 );
 
--- Family members table
+-- 3. Family members table
 CREATE TABLE family_members (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     family_head_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -102,77 +133,111 @@ CREATE TABLE family_members (
     first_name TEXT NOT NULL,
     surname TEXT NOT NULL,
     relationship TEXT NOT NULL,
+    gender TEXT NOT NULL,
+    marital_status marital_status NOT NULL,
     date_of_birth DATE,
     mobile_number TEXT,
     blood_group blood_group,
     profile_image_url TEXT,
     created_at TIMESTAMPTZ DEFAULT NOW() NOT NULL,
-    updated_at TIMESTAMPTZ DEFAULT NOW() NOT NULL
+    updated_at TIMESTAMPTZ DEFAULT NOW() NOT NULL,
+
+    CONSTRAINT family_member_gender_valid CHECK (gender IN ('Male', 'Female', 'Other'))
 );
 
--- Approval requests table
+-- 4. Approval requests table
 CREATE TABLE approval_requests (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    requested_at TIMESTAMPTZ DEFAULT NOW() NOT NULL,
-    reviewed_at TIMESTAMPTZ,
-    reviewed_by UUID REFERENCES users(id) ON DELETE SET NULL,
+    user_id UUID NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
     status approval_status DEFAULT 'pending' NOT NULL,
-    notes TEXT,
-
-    -- Only one pending request per user
-    CONSTRAINT unique_pending_request UNIQUE (user_id, status)
+    reviewer_id UUID REFERENCES users(id) ON DELETE SET NULL,
+    review_notes TEXT,
+    created_at TIMESTAMPTZ DEFAULT NOW() NOT NULL,
+    reviewed_at TIMESTAMPTZ
 );
 
--- Groups table
+-- 5. Groups table
 CREATE TABLE groups (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     name TEXT NOT NULL,
     description TEXT,
+    image_url TEXT,
     is_default BOOLEAN DEFAULT FALSE NOT NULL,
     is_private BOOLEAN DEFAULT FALSE NOT NULL,
+    visibility group_visibility DEFAULT 'public' NOT NULL,
     created_by UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     created_at TIMESTAMPTZ DEFAULT NOW() NOT NULL,
     updated_at TIMESTAMPTZ DEFAULT NOW() NOT NULL
 );
 
--- Group members table
+-- 6. Group members table
 CREATE TABLE group_members (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     group_id UUID NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
     user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    role group_member_role DEFAULT 'member' NOT NULL,
     joined_at TIMESTAMPTZ DEFAULT NOW() NOT NULL,
-
-    -- User can only be in a group once
+    assigned_by UUID REFERENCES users(id) ON DELETE SET NULL,
     CONSTRAINT unique_group_membership UNIQUE (group_id, user_id)
 );
 
--- Messages table
+-- 7. Group permissions table
+CREATE TABLE group_permissions (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    group_id UUID NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+    permission_type group_permission_type NOT NULL,
+    is_enabled BOOLEAN DEFAULT TRUE NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT NOW() NOT NULL,
+    updated_at TIMESTAMPTZ DEFAULT NOW() NOT NULL,
+    CONSTRAINT unique_group_permission UNIQUE (group_id, permission_type)
+);
+
+-- 8. Messages table
 CREATE TABLE messages (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     group_id UUID NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
     user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     content TEXT,
     image_url TEXT,
-    created_at TIMESTAMPTZ DEFAULT NOW() NOT NULL,
-
-    -- Message must have either content or image
-    CONSTRAINT message_content_required CHECK (
-        content IS NOT NULL OR image_url IS NOT NULL
-    )
+    file_url TEXT,
+    type TEXT DEFAULT 'text' CHECK (type IN ('text', 'image', 'video', 'audio', 'file')),
+    reply_to_message_id UUID REFERENCES messages(id) ON DELETE SET NULL,
+    is_forwarded BOOLEAN DEFAULT FALSE,
+    metadata JSONB DEFAULT '{}'::jsonb,
+    created_at TIMESTAMPTZ DEFAULT NOW() NOT NULL
 );
 
--- Advertisements table
+-- 9. Message reactions & receipts
+CREATE TABLE message_reactions (
+    id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+    message_id UUID NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
+    user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+    reaction TEXT NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT NOW() NOT NULL,
+    UNIQUE(message_id, user_id, reaction)
+);
+
+CREATE TABLE message_read_receipts (
+    id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+    message_id UUID NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
+    user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+    read_at TIMESTAMPTZ DEFAULT NOW() NOT NULL,
+    UNIQUE(message_id, user_id)
+);
+
+-- 10. Advertisements table
 CREATE TABLE advertisements (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     image_url TEXT NOT NULL,
     caption TEXT,
+    width INTEGER,
+    height INTEGER,
     created_at TIMESTAMPTZ DEFAULT NOW() NOT NULL,
     updated_at TIMESTAMPTZ DEFAULT NOW() NOT NULL
 );
 
--- Forms table (dynamic form builder)
+-- 11. Forms system
 CREATE TABLE forms (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     title TEXT NOT NULL,
@@ -183,43 +248,32 @@ CREATE TABLE forms (
     updated_at TIMESTAMPTZ DEFAULT NOW() NOT NULL
 );
 
--- Form fields table
 CREATE TABLE form_fields (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     form_id UUID NOT NULL REFERENCES forms(id) ON DELETE CASCADE,
     field_label TEXT NOT NULL,
     field_type field_type NOT NULL,
     is_required BOOLEAN DEFAULT FALSE NOT NULL,
-    dropdown_options TEXT[], -- JSON array for dropdown options
-    allowed_file_type file_type, -- Only for file type fields
+    dropdown_options TEXT[],
+    allowed_file_type file_type,
     field_order INTEGER NOT NULL,
     created_at TIMESTAMPTZ DEFAULT NOW() NOT NULL,
-
-    -- Ensure dropdown has options
     CONSTRAINT dropdown_options_required CHECK (
-        (field_type = 'dropdown' AND dropdown_options IS NOT NULL AND array_length(dropdown_options, 1) > 0) OR
-        (field_type != 'dropdown')
+        (field_type = 'dropdown' AND dropdown_options IS NOT NULL AND array_length(dropdown_options, 1) > 0) OR (field_type != 'dropdown')
     ),
-
-    -- Ensure file type is set for file fields
     CONSTRAINT file_type_required CHECK (
-        (field_type = 'file' AND allowed_file_type IS NOT NULL) OR
-        (field_type != 'file')
+        (field_type = 'file' AND allowed_file_type IS NOT NULL) OR (field_type != 'file')
     )
 );
 
--- Form responses table
 CREATE TABLE form_responses (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     form_id UUID NOT NULL REFERENCES forms(id) ON DELETE CASCADE,
     user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     submitted_at TIMESTAMPTZ DEFAULT NOW() NOT NULL,
-
-    -- User can only submit a form once
     CONSTRAINT unique_form_submission UNIQUE (form_id, user_id)
 );
 
--- Form response values table
 CREATE TABLE form_response_values (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     response_id UUID NOT NULL REFERENCES form_responses(id) ON DELETE CASCADE,
@@ -228,75 +282,29 @@ CREATE TABLE form_response_values (
     boolean_value BOOLEAN,
     file_url TEXT,
     created_at TIMESTAMPTZ DEFAULT NOW() NOT NULL,
-
-    -- Only one value per field per response
     CONSTRAINT unique_field_response UNIQUE (response_id, field_id)
 );
 
 -- =====================================================
--- INDEXES
+-- 4. INDEXES
 -- =====================================================
 
--- Users indexes
 CREATE INDEX idx_users_email ON users(email);
-CREATE INDEX idx_users_role ON users(role);
 CREATE INDEX idx_users_status ON users(status);
-CREATE INDEX idx_users_family_head_id ON users(family_head_id);
-
--- Families indexes
 CREATE INDEX idx_families_user_id ON families(user_id);
-CREATE INDEX idx_families_email ON families(email);
-
--- Family members indexes
-CREATE INDEX idx_family_members_family_head_id ON family_members(family_head_id);
-CREATE INDEX idx_family_members_user_id ON family_members(user_id);
 CREATE INDEX idx_family_members_email ON family_members(email);
-
--- Approval requests indexes
 CREATE INDEX idx_approval_requests_user_id ON approval_requests(user_id);
-CREATE INDEX idx_approval_requests_status ON approval_requests(status);
-CREATE INDEX idx_approval_requests_reviewed_by ON approval_requests(reviewed_by);
-
--- Groups indexes
-CREATE INDEX idx_groups_created_by ON groups(created_by);
 CREATE INDEX idx_groups_is_default ON groups(is_default);
--- Only one default group allowed (Partial Index)
+CREATE INDEX idx_messages_group_id ON messages(group_id);
+CREATE INDEX idx_messages_created_at ON messages(created_at DESC);
+CREATE INDEX idx_advertisements_created_at ON advertisements(created_at DESC);
 CREATE UNIQUE INDEX only_one_default ON groups (is_default) WHERE is_default = TRUE;
 
--- Group members indexes
-CREATE INDEX idx_group_members_group_id ON group_members(group_id);
-CREATE INDEX idx_group_members_user_id ON group_members(user_id);
-
--- Messages indexes
-CREATE INDEX idx_messages_group_id ON messages(group_id);
-CREATE INDEX idx_messages_user_id ON messages(user_id);
-CREATE INDEX idx_messages_created_at ON messages(created_at DESC);
-
--- Advertisements indexes
-CREATE INDEX idx_advertisements_user_id ON advertisements(user_id);
-CREATE INDEX idx_advertisements_created_at ON advertisements(created_at DESC);
-
--- Forms indexes
-CREATE INDEX idx_forms_created_by ON forms(created_by);
-CREATE INDEX idx_forms_is_active ON forms(is_active);
-
--- Form fields indexes
-CREATE INDEX idx_form_fields_form_id ON form_fields(form_id);
-CREATE INDEX idx_form_fields_order ON form_fields(form_id, field_order);
-
--- Form responses indexes
-CREATE INDEX idx_form_responses_form_id ON form_responses(form_id);
-CREATE INDEX idx_form_responses_user_id ON form_responses(user_id);
-
--- Form response values indexes
-CREATE INDEX idx_form_response_values_response_id ON form_response_values(response_id);
-CREATE INDEX idx_form_response_values_field_id ON form_response_values(field_id);
-
 -- =====================================================
--- TRIGGERS
+-- 5. FUNCTIONS & TRIGGERS
 -- =====================================================
 
--- Update updated_at timestamp automatically
+-- 1. Timestamp utility
 CREATE OR REPLACE FUNCTION update_updated_at_column()
 RETURNS TRIGGER AS $$
 BEGIN
@@ -305,134 +313,323 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
-CREATE TRIGGER update_users_updated_at BEFORE UPDATE ON users
-    FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
-
-CREATE TRIGGER update_families_updated_at BEFORE UPDATE ON families
-    FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
-
-CREATE TRIGGER update_family_members_updated_at BEFORE UPDATE ON family_members
-    FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
-
-CREATE TRIGGER update_groups_updated_at BEFORE UPDATE ON groups
-    FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
-
-CREATE TRIGGER update_advertisements_updated_at BEFORE UPDATE ON advertisements
-    FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
-
-CREATE TRIGGER update_forms_updated_at BEFORE UPDATE ON forms
-    FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
-
--- Auto-create user record on auth signup
+-- 2. New User Handler (Synced Profile)
 CREATE OR REPLACE FUNCTION public.handle_new_user()
 RETURNS TRIGGER AS $$
+DECLARE
+    family_member_record RECORD;
+    v_email TEXT;
 BEGIN
-    INSERT INTO public.users (id, email, role, status)
-    VALUES (
-        NEW.id,
-        NEW.email,
-        'user',
-        'pending'
-    );
+    v_email := LOWER(COALESCE(NEW.email, ''));
+    
+    IF v_email = '' THEN
+        RETURN NEW;
+    END IF;
+
+    SELECT * INTO family_member_record FROM public.family_members WHERE LOWER(email) = v_email;
+
+    IF FOUND THEN
+        INSERT INTO public.users (id, email, role, status, family_head_id, full_name, profile_image_url)
+        VALUES (
+            NEW.id, v_email, 'user', 'approved', 
+            family_member_record.family_head_id, 
+            family_member_record.first_name || ' ' || family_member_record.surname,
+            family_member_record.profile_image_url
+        ) ON CONFLICT (id) DO NOTHING;
+        UPDATE public.family_members SET user_id = NEW.id WHERE LOWER(email) = v_email;
+    ELSE
+        INSERT INTO public.users (id, email, role, status)
+        VALUES (NEW.id, v_email, 'user', 'pending') ON CONFLICT (id) DO NOTHING;
+    END IF;
     RETURN NEW;
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
 
-CREATE TRIGGER on_auth_user_created
-    AFTER INSERT ON auth.users
+CREATE TRIGGER on_auth_user_created AFTER INSERT ON auth.users
     FOR EACH ROW EXECUTE FUNCTION public.handle_new_user();
 
--- Auto-create approval request when user is created
-CREATE OR REPLACE FUNCTION create_approval_request()
+-- 3. Detail Syncing
+CREATE OR REPLACE FUNCTION sync_family_head_details()
+RETURNS TRIGGER AS $$
+BEGIN
+    UPDATE users SET full_name = NEW.full_name, profile_image_url = NEW.profile_image_url
+    WHERE id = NEW.user_id;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+CREATE TRIGGER sync_family_head_details_trigger AFTER INSERT OR UPDATE ON families
+    FOR EACH ROW EXECUTE FUNCTION sync_family_head_details();
+
+-- 4. Group Triggers
+CREATE OR REPLACE FUNCTION create_default_group_permissions()
+RETURNS TRIGGER AS $$
+BEGIN
+    INSERT INTO group_permissions (group_id, permission_type, is_enabled)
+    VALUES (NEW.id, 'messages', TRUE), (NEW.id, 'video', TRUE), (NEW.id, 'files', TRUE), (NEW.id, 'media', TRUE);
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+CREATE TRIGGER create_group_permissions_on_group_creation AFTER INSERT ON groups
+    FOR EACH ROW EXECUTE FUNCTION create_default_group_permissions();
+
+CREATE OR REPLACE FUNCTION assign_creator_as_admin()
+RETURNS TRIGGER AS $$
+BEGIN
+    INSERT INTO group_members (group_id, user_id, role, assigned_by)
+    VALUES (NEW.id, NEW.created_by, 'admin', NEW.created_by)
+    ON CONFLICT (group_id, user_id) DO UPDATE SET role = 'admin';
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+CREATE TRIGGER assign_admin_on_group_creation AFTER INSERT ON groups
+    FOR EACH ROW EXECUTE FUNCTION assign_creator_as_admin();
+
+-- 5. Approval Logic
+CREATE OR REPLACE FUNCTION public.create_approval_request()
 RETURNS TRIGGER AS $$
 BEGIN
     IF NEW.status = 'pending' THEN
-        INSERT INTO approval_requests (user_id, status)
-        VALUES (NEW.id, 'pending')
-        ON CONFLICT (user_id, status) DO NOTHING;
+        INSERT INTO public.approval_requests (user_id, status)
+        VALUES (NEW.id, 'pending') ON CONFLICT (user_id) DO NOTHING;
     END IF;
     RETURN NEW;
 END;
-$$ LANGUAGE plpgsql;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
 
-CREATE TRIGGER create_approval_on_user_creation
-    AFTER INSERT ON users
-    FOR EACH ROW EXECUTE FUNCTION create_approval_request();
+CREATE TRIGGER create_approval_on_user_creation AFTER INSERT ON users
+    FOR EACH ROW EXECUTE FUNCTION public.create_approval_request();
 
--- Auto-add approved users to default group
-CREATE OR REPLACE FUNCTION add_to_default_group()
-RETURNS TRIGGER AS $$
-DECLARE
-    default_group_id UUID;
-BEGIN
-    IF NEW.status = 'approved' AND OLD.status = 'pending' THEN
-        SELECT id INTO default_group_id FROM groups WHERE is_default = TRUE LIMIT 1;
-
-        IF default_group_id IS NOT NULL THEN
-            INSERT INTO group_members (group_id, user_id)
-            VALUES (default_group_id, NEW.id)
-            ON CONFLICT (group_id, user_id) DO NOTHING;
-        END IF;
-    END IF;
-    RETURN NEW;
-END;
-$$ LANGUAGE plpgsql;
-
-CREATE TRIGGER add_approved_user_to_default_group
-    AFTER UPDATE ON users
-    FOR EACH ROW EXECUTE FUNCTION add_to_default_group();
-
--- Update approval request when user status changes
-CREATE OR REPLACE FUNCTION update_approval_request_status()
+CREATE OR REPLACE FUNCTION public.sync_approval_request_status()
 RETURNS TRIGGER AS $$
 BEGIN
     IF NEW.status != OLD.status THEN
-        UPDATE approval_requests
-        SET
-            status = NEW.status,
-            reviewed_at = NOW()
+        UPDATE public.approval_requests
+        SET status = NEW.status, reviewed_at = NOW()
         WHERE user_id = NEW.id AND status = 'pending';
     END IF;
     RETURN NEW;
 END;
-$$ LANGUAGE plpgsql;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
 
-CREATE TRIGGER sync_approval_request_status
-    AFTER UPDATE ON users
-    FOR EACH ROW EXECUTE FUNCTION update_approval_request_status();
+CREATE TRIGGER on_user_status_change AFTER UPDATE ON users
+    FOR EACH ROW EXECUTE FUNCTION public.sync_approval_request_status();
+
+-- 6. Permissions RPC
+CREATE OR REPLACE FUNCTION can_user_send_content(p_user_id UUID, p_group_id UUID, p_content_type TEXT)
+RETURNS BOOLEAN AS $$
+DECLARE
+    v_group_permission BOOLEAN;
+    v_user_role group_member_role;
+    v_global_role user_role;
+    v_type group_permission_type;
+BEGIN
+    -- 1. Try to cast the content type safely
+    BEGIN
+        v_type := p_content_type::group_permission_type;
+    EXCEPTION WHEN OTHERS THEN
+        RETURN FALSE;
+    END;
+
+    -- 2. Check Global Admin access first (highest tier)
+    SELECT role INTO v_global_role FROM users WHERE id = p_user_id;
+    IF v_global_role IN ('developer', 'head_admin', 'admin') THEN 
+        RETURN TRUE; 
+    END IF;
+
+    -- 3. Check Group Member access
+    SELECT role INTO v_user_role FROM group_members WHERE group_id = p_group_id AND user_id = p_user_id;
+
+    -- 4. Guardians (Group Admins) have full access
+    IF v_user_role = 'admin' THEN 
+        RETURN TRUE; 
+    END IF;
+
+    -- 5. Restricted members have NO access
+    IF v_user_role = 'restricted' THEN 
+        RETURN FALSE; 
+    END IF;
+
+    -- 6. Standard Members and Non-Members bypass to Group Global settings
+    -- This handles the "Is messaging enabled for this group?" part
+    SELECT is_enabled INTO v_group_permission 
+    FROM group_permissions 
+    WHERE group_id = p_group_id AND permission_type = v_type;
+    
+    -- If the group has disabled this feature, block it (unless they were admin/global admin above)
+    RETURN COALESCE(v_group_permission, TRUE); -- Default to TRUE if no permission row found
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
 
 -- =====================================================
--- STORAGE BUCKETS
+-- 6. PERMISSIONS (RLS DISABLED)
 -- =====================================================
 
--- Note: Storage buckets must be created via Supabase Dashboard or API
--- Bucket names:
--- - profile-images
--- - chat-images
--- - advertisements
--- - form-uploads
+-- 1. Disable RLS for all core tables in public schema
+ALTER TABLE public.users DISABLE ROW LEVEL SECURITY;
+ALTER TABLE public.families DISABLE ROW LEVEL SECURITY;
+ALTER TABLE public.family_members DISABLE ROW LEVEL SECURITY;
+ALTER TABLE public.groups DISABLE ROW LEVEL SECURITY;
+ALTER TABLE public.group_members DISABLE ROW LEVEL SECURITY;
+ALTER TABLE public.group_permissions DISABLE ROW LEVEL SECURITY;
+ALTER TABLE public.messages DISABLE ROW LEVEL SECURITY;
+ALTER TABLE public.message_reactions DISABLE ROW LEVEL SECURITY;
+ALTER TABLE public.message_read_receipts DISABLE ROW LEVEL SECURITY;
+ALTER TABLE public.advertisements DISABLE ROW LEVEL SECURITY;
+ALTER TABLE public.forms DISABLE ROW LEVEL SECURITY;
+ALTER TABLE public.form_fields DISABLE ROW LEVEL SECURITY;
+ALTER TABLE public.form_responses DISABLE ROW LEVEL SECURITY;
+ALTER TABLE public.form_response_values DISABLE ROW LEVEL SECURITY;
+ALTER TABLE public.approval_requests DISABLE ROW LEVEL SECURITY;
+
+-- 2. Grant access to all authenticated users (and anon for registration)
+GRANT ALL ON ALL TABLES IN SCHEMA public TO postgres, service_role;
+GRANT ALL ON ALL TABLES IN SCHEMA public TO authenticated, anon;
+GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO postgres, service_role;
+GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO authenticated, anon;
+GRANT ALL ON ALL FUNCTIONS IN SCHEMA public TO postgres, service_role;
+GRANT ALL ON ALL FUNCTIONS IN SCHEMA public TO authenticated, anon;
 
 -- =====================================================
--- INITIAL DATA
+-- 7. STORAGE & REALTIME
 -- =====================================================
 
--- Create default General group (must be run after first admin user is created)
--- INSERT INTO groups (name, description, is_default, is_private, created_by)
--- VALUES ('General', 'Default community group for all members', TRUE, FALSE, '<FIRST_ADMIN_USER_ID>');
+INSERT INTO storage.buckets (id, name, public)
+VALUES ('profile-images', 'profile-images', true), ('chat-images', 'chat-images', true), ('advertisements', 'advertisements', true), ('form-uploads', 'form-uploads', true)
+ON CONFLICT (id) DO NOTHING;
+
+-- Safely create a single permissive policy for storage
+DO $$
+BEGIN
+    EXECUTE 'CREATE POLICY "Allow All" ON storage.objects FOR ALL USING (true) WITH CHECK (true)';
+EXCEPTION
+    WHEN others THEN 
+        -- If creating policy fails (already exists or permission), check if we can update it
+        NULL;
+END $$;
+
+-- Enable RLS on storage just to be safe (Supabase standard), the Allow All policy handles access
+DO $$
+BEGIN
+    EXECUTE 'ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY';
+EXCEPTION
+    WHEN others THEN NULL;
+END $$;
+
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_publication_tables WHERE pubname = 'supabase_realtime' AND tablename = 'messages') THEN
+        ALTER PUBLICATION supabase_realtime ADD TABLE messages;
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_publication_tables WHERE pubname = 'supabase_realtime' AND tablename = 'message_reactions') THEN
+        ALTER PUBLICATION supabase_realtime ADD TABLE message_reactions;
+    END IF;
+END $$;
+
+ALTER TABLE messages REPLICA IDENTITY FULL;
+ALTER TABLE message_reactions REPLICA IDENTITY FULL;
 
 -- =====================================================
--- COMMENTS
+-- 8. PUSH NOTIFICATION RPCS
 -- =====================================================
 
-COMMENT ON TABLE users IS 'Core user accounts linked to Supabase Auth';
-COMMENT ON TABLE families IS 'Family head registration data with detailed profile';
-COMMENT ON TABLE family_members IS 'Family members linked to family head';
-COMMENT ON TABLE approval_requests IS 'User approval workflow tracking';
-COMMENT ON TABLE groups IS 'Chat groups with default and private options';
-COMMENT ON TABLE group_members IS 'Group membership associations';
-COMMENT ON TABLE messages IS 'Group chat messages with text and images';
-COMMENT ON TABLE advertisements IS 'Community announcements and advertisements';
-COMMENT ON TABLE forms IS 'Dynamic form definitions created by developers';
-COMMENT ON TABLE form_fields IS 'Field configurations for dynamic forms';
-COMMENT ON TABLE form_responses IS 'User submissions for forms';
-COMMENT ON TABLE form_response_values IS 'Individual field values for form responses';
+-- RPC for sending messages (replaces direct insert)
+CREATE OR REPLACE FUNCTION public.send_group_message_rpc(
+    p_group_id UUID,
+    p_user_id UUID,
+    p_content TEXT DEFAULT NULL,
+    p_image_url TEXT DEFAULT NULL,
+    p_file_url TEXT DEFAULT NULL,
+    p_type TEXT DEFAULT 'text',
+    p_reply_to_message_id UUID DEFAULT NULL,
+    p_is_forwarded BOOLEAN DEFAULT FALSE,
+    p_metadata JSONB DEFAULT '{}'::jsonb
+)
+RETURNS JSONB AS $$
+DECLARE
+    v_message_id UUID;
+    v_result JSONB;
+BEGIN
+    INSERT INTO public.messages (
+        group_id, user_id, content, image_url, file_url, 
+        type, reply_to_message_id, is_forwarded, metadata
+    )
+    VALUES (
+        p_group_id, p_user_id, p_content, p_image_url, p_file_url, 
+        p_type, p_reply_to_message_id, p_is_forwarded, p_metadata
+    )
+    RETURNING id INTO v_message_id;
+
+    SELECT jsonb_build_object(
+        'id', m.id,
+        'group_id', m.group_id,
+        'user_id', m.user_id,
+        'content', m.content,
+        'image_url', m.image_url,
+        'file_url', m.file_url,
+        'type', m.type,
+        'reply_to_message_id', m.reply_to_message_id,
+        'is_forwarded', m.is_forwarded,
+        'metadata', m.metadata,
+        'created_at', m.created_at,
+        'sender', jsonb_build_object(
+            'id', u.id,
+            'email', u.email,
+            'full_name', u.full_name,
+            'profile_image_url', u.profile_image_url
+        )
+    ) INTO v_result
+    FROM public.messages m
+    JOIN public.users u ON m.user_id = u.id
+    WHERE m.id = v_message_id;
+
+    RETURN v_result;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+-- RPC for creating advertisements (replaces direct insert)
+CREATE OR REPLACE FUNCTION public.create_advertisement_rpc(
+    p_user_id UUID,
+    p_image_url TEXT,
+    p_caption TEXT DEFAULT NULL,
+    p_width INTEGER DEFAULT NULL,
+    p_height INTEGER DEFAULT NULL
+)
+RETURNS JSONB AS $$
+DECLARE
+    v_ad_id UUID;
+    v_result JSONB;
+BEGIN
+    INSERT INTO public.advertisements (
+        user_id, image_url, caption, width, height
+    )
+    VALUES (
+        p_user_id, p_image_url, p_caption, p_width, p_height
+    )
+    RETURNING id INTO v_ad_id;
+
+    SELECT jsonb_build_object(
+        'id', a.id,
+        'user_id', a.user_id,
+        'image_url', a.image_url,
+        'caption', a.caption,
+        'width', a.width,
+        'height', a.height,
+        'created_at', a.created_at,
+        'updated_at', a.updated_at,
+        'poster', jsonb_build_object(
+            'id', u.id,
+            'email', u.email,
+            'full_name', u.full_name,
+            'profile_image_url', u.profile_image_url
+        )
+    ) INTO v_result
+    FROM public.advertisements a
+    JOIN public.users u ON a.user_id = u.id
+    WHERE a.id = v_ad_id;
+
+    RETURN v_result;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;

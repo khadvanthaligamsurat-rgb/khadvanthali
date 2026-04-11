@@ -1,7 +1,6 @@
 import 'package:flutter/foundation.dart';
 import '../models/approval_request_model.dart';
 import '../services/approval_service.dart';
-import 'package:flutter/material.dart' show debugPrint;
 
 /// Approval request management provider
 class ApprovalProvider with ChangeNotifier {
@@ -21,21 +20,15 @@ class ApprovalProvider with ChangeNotifier {
 
   /// Load pending approval requests
   Future<void> loadPendingApprovals() async {
-    debugPrint('🔄 ApprovalProvider: Loading pending approvals...');
     _isLoading = true;
     _error = null;
     notifyListeners();
 
     try {
       _pendingApprovals = await _approvalService.getPendingApprovals();
-      debugPrint(
-        '✅ ApprovalProvider: Loaded ${_pendingApprovals.length} pending approvals',
-      );
       _isLoading = false;
       notifyListeners();
-    } catch (e, stackTrace) {
-      debugPrint('❌ ApprovalProvider: Error loading pending approvals: $e');
-      debugPrint('Stack trace: $stackTrace');
+    } catch (e) {
       _error = e.toString();
       _isLoading = false;
       notifyListeners();
@@ -55,9 +48,6 @@ class ApprovalProvider with ChangeNotifier {
 
   /// Load approval history
   Future<void> loadApprovalHistory({int limit = 50}) async {
-    debugPrint(
-      '🔄 ApprovalProvider: Loading approval history (limit: $limit)...',
-    );
     _isLoading = true;
     _error = null;
     notifyListeners();
@@ -66,14 +56,9 @@ class ApprovalProvider with ChangeNotifier {
       _approvalHistory = await _approvalService.getApprovalHistory(
         limit: limit,
       );
-      debugPrint(
-        '✅ ApprovalProvider: Loaded ${_approvalHistory.length} history records',
-      );
       _isLoading = false;
       notifyListeners();
-    } catch (e, stackTrace) {
-      debugPrint('❌ ApprovalProvider: Error loading approval history: $e');
-      debugPrint('Stack trace: $stackTrace');
+    } catch (e) {
       _error = e.toString();
       _isLoading = false;
       notifyListeners();

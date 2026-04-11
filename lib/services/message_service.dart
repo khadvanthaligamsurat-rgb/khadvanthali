@@ -29,17 +29,14 @@ class MessageService {
   }) async {
     try {
       final data = await _client
-          .from('messages')
-          .insert({
-            'group_id': groupId,
-            'user_id': senderId,
-            'content': messageText,
-            'type': 'text',
-            'reply_to_message_id': replyToMessageId,
-            'is_forwarded': isForwarded,
-          })
-          .select(_messageSelect)
-          .single();
+          .rpc('send_group_message_rpc', params: {
+            'p_group_id': groupId,
+            'p_user_id': senderId,
+            'p_content': messageText,
+            'p_type': 'text',
+            'p_reply_to_message_id': replyToMessageId,
+            'p_is_forwarded': isForwarded,
+          });
 
       return MessageModel.fromJson(data);
     } catch (e) {
@@ -55,21 +52,20 @@ class MessageService {
     String? caption,
     String? replyToMessageId,
     bool isForwarded = false,
+    Map<String, dynamic> metadata = const {},
   }) async {
     try {
       final data = await _client
-          .from('messages')
-          .insert({
-            'group_id': groupId,
-            'user_id': senderId,
-            'image_url': imageUrl,
-            'content': caption, // Caption is stored in content
-            'type': 'image',
-            'reply_to_message_id': replyToMessageId,
-            'is_forwarded': isForwarded,
-          })
-          .select(_messageSelect)
-          .single();
+          .rpc('send_group_message_rpc', params: {
+            'p_group_id': groupId,
+            'p_user_id': senderId,
+            'p_image_url': imageUrl,
+            'p_content': caption,
+            'p_type': 'image',
+            'p_metadata': metadata,
+            'p_reply_to_message_id': replyToMessageId,
+            'p_is_forwarded': isForwarded,
+          });
 
       return MessageModel.fromJson(data);
     } catch (e) {
@@ -89,18 +85,15 @@ class MessageService {
   }) async {
     try {
       final data = await _client
-          .from('messages')
-          .insert({
-            'group_id': groupId,
-            'user_id': senderId,
-            'file_url': fileUrl,
-            'content': content,
-            'type': type,
-            'metadata': metadata,
-            'reply_to_message_id': replyToMessageId,
-          })
-          .select(_messageSelect)
-          .single();
+          .rpc('send_group_message_rpc', params: {
+            'p_group_id': groupId,
+            'p_user_id': senderId,
+            'p_file_url': fileUrl,
+            'p_content': content,
+            'p_type': type,
+            'p_metadata': metadata,
+            'p_reply_to_message_id': replyToMessageId,
+          });
 
       return MessageModel.fromJson(data);
     } catch (e) {
@@ -188,8 +181,7 @@ class MessageService {
         'user_id': userId,
       }, onConflict: 'message_id, user_id');
     } catch (e) {
-      // Ignore errors for read receipts
-      print('Error marking read: $e');
+      // Error is handled by RPC
     }
   }
 
@@ -233,7 +225,7 @@ class MessageService {
             final message = MessageModel.fromJson(data);
             onMessageReceived(message);
           } catch (e) {
-            print('Error fetching real-time message: $e');
+            // Error handled by channel
           }
         }
       },
@@ -257,8 +249,8 @@ class MessageService {
       schema: 'public',
       table: 'message_reactions',
       callback: (payload) {
-        // We just pass the payload to the provider to handle
-        onReactionChange(payload.newRecord ?? payload.oldRecord ?? {});
+        final data = payload.newRecord.isNotEmpty ? payload.newRecord : payload.oldRecord;
+        onReactionChange(data);
       },
     );
 

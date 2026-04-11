@@ -122,7 +122,6 @@ class FamilyService {
   /// Check if email is available (not in users or family_members)
   Future<bool> isEmailAvailable(String email) async {
     try {
-      // Check users table
       final userExists = await _client
           .from('users')
           .select('id')
@@ -131,7 +130,6 @@ class FamilyService {
 
       if (userExists != null) return false;
 
-      // Check family_members table
       final memberExists = await _client
           .from('family_members')
           .select('id')
@@ -140,7 +138,6 @@ class FamilyService {
 
       return memberExists == null;
     } catch (e) {
-      // On error, assume email is not available to be safe
       return false;
     }
   }

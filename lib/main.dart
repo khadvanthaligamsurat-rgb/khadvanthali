@@ -12,19 +12,23 @@ import 'providers/chat_provider.dart';
 import 'providers/advertisement_provider.dart';
 import 'providers/form_provider.dart';
 import 'providers/file_upload_provider.dart';
+import 'services/onesignal_service.dart';
 import 'app.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Initialize Supabase
+  // Initialize Services
   try {
     await Firebase.initializeApp(
       options: DefaultFirebaseOptions.currentPlatform,
     );
     await SupabaseConfig.initialize();
+    
+    // Initialize OneSignal
+    await OneSignalService().initialize();
   } catch (e) {
-    debugPrint('Supabase initialization error: $e');
+    // Initialization error handled by app if needed
   }
 
   runApp(

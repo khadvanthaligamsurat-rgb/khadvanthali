@@ -9,6 +9,8 @@ class FamilyMemberModel {
   final String firstName;
   final String surname;
   final String relationship;
+  final String? gender;
+  final MaritalStatus? maritalStatus;
   final DateTime? dateOfBirth;
   final String? mobileNumber;
   final BloodGroup? bloodGroup;
@@ -24,6 +26,8 @@ class FamilyMemberModel {
     required this.firstName,
     required this.surname,
     required this.relationship,
+    this.gender,
+    this.maritalStatus,
     this.dateOfBirth,
     this.mobileNumber,
     this.bloodGroup,
@@ -41,6 +45,10 @@ class FamilyMemberModel {
       firstName: json['first_name'] as String,
       surname: json['surname'] as String,
       relationship: json['relationship'] as String,
+      gender: json['gender'] as String?,
+      maritalStatus: json['marital_status'] != null
+          ? MaritalStatus.fromString(json['marital_status'] as String)
+          : null,
       dateOfBirth: json['date_of_birth'] != null
           ? DateTime.parse(json['date_of_birth'] as String)
           : null,
@@ -63,6 +71,8 @@ class FamilyMemberModel {
       'first_name': firstName,
       'surname': surname,
       'relationship': relationship,
+      'gender': gender,
+      'marital_status': maritalStatus?.value,
       'date_of_birth': dateOfBirth?.toIso8601String().split('T')[0],
       'mobile_number': mobileNumber,
       'blood_group': bloodGroup?.value,

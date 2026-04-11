@@ -1,13 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/group_provider.dart';
 import '../../services/group_service.dart';
 import '../../models/enums.dart';
 import '../../models/user_model.dart';
 import '../../services/user_service.dart';
+import '../../config/app_colors.dart';
+import '../../widgets/custom/app_button.dart';
+import '../../widgets/custom/app_text_field.dart';
+import '../../widgets/custom/app_loading.dart';
 
-/// Screen to create a new group with visibility and permission controls
 class CreateGroupScreen extends StatefulWidget {
   const CreateGroupScreen({super.key});
 
@@ -26,6 +31,7 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
   final Set<String> _selectedMemberIds = {};
   List<UserModel> _availableUsers = [];
   bool _isLoadingUsers = false;
+  bool _isCreating = false;
 
   @override
   void initState() {
@@ -38,12 +44,14 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
     try {
       final users = await _userService.getApprovedUsers();
       final currentUserId = context.read<AuthProvider>().currentUser!.id;
-      setState(() {
-        _availableUsers = users.where((u) => u.id != currentUserId).toList();
-        _isLoadingUsers = false;
-      });
+      if (mounted) {
+        setState(() {
+          _availableUsers = users.where((u) => u.id != currentUserId).toList();
+          _isLoadingUsers = false;
+        });
+      }
     } catch (e) {
-      setState(() => _isLoadingUsers = false);
+      if (mounted) setState(() => _isLoadingUsers = false);
     }
   }
 
@@ -57,16 +65,12 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
   Future<void> _createGroup() async {
     if (!_formKey.currentState!.validate()) return;
 
-    // Validate limited group has members
-    if (_selectedVisibility == GroupVisibility.limited &&
-        _selectedMemberIds.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please select at least one member for limited group'),
-        ),
-      );
+    if (_selectedVisibility == GroupVisibility.limited && _selectedMemberIds.isEmpty) {
+      _showToast('Please select at least one member for your limited community.', isError: true);
       return;
     }
+
+    setState(() => _isCreating = true);
 
     final authProvider = context.read<AuthProvider>();
     final groupProvider = context.read<GroupProvider>();
@@ -76,185 +80,292 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
         name: _nameController.text.trim(),
         createdBy: authProvider.currentUser!.id,
         visibility: _selectedVisibility.value,
-        description: _descriptionController.text.trim().isEmpty
-            ? null
-            : _descriptionController.text.trim(),
-        memberIds: _selectedVisibility == GroupVisibility.limited
-            ? _selectedMemberIds.toList()
-            : null,
+        description: _descriptionController.text.trim().isEmpty ? null : _descriptionController.text.trim(),
+        memberIds: _selectedVisibility == GroupVisibility.limited ? _selectedMemberIds.toList() : null,
       );
 
       if (!mounted) return;
 
-      // Refresh groups list
       await groupProvider.loadUserGroups(authProvider.currentUser!.id);
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Group created successfully!')),
-      );
+      _showToast('Community created successfully!');
       Navigator.pop(context);
     } catch (e) {
+      if (mounted) setState(() => _isCreating = false);
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Failed to create group: $e')));
+      _showToast('Failed to create community: $e', isError: true);
     }
+  }
+
+  void _showToast(String msg, {bool isError = false}) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(msg),
+        backgroundColor: isError ? AppColors.error : AppColors.success,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Create Group')),
+      backgroundColor: Colors.white,
+      appBar: AppBar(
+        title: Text(
+          'Forge community',
+          style: GoogleFonts.outfit(fontWeight: FontWeight.bold),
+        ),
+        backgroundColor: Colors.white,
+        elevation: 0,
+        centerTitle: false,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
+          onPressed: () => Navigator.pop(context),
+        ),
+      ),
       body: Form(
         key: _formKey,
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          physics: const BouncingScrollPhysics(),
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
           children: [
-            // Group Name
-            TextFormField(
-              controller: _nameController,
-              decoration: const InputDecoration(
-                labelText: 'Group Name *',
-                border: OutlineInputBorder(),
-                prefixIcon: Icon(Icons.group),
-              ),
-              validator: (value) {
-                if (value == null || value.trim().isEmpty) {
-                  return 'Group name is required';
-                }
-                return null;
-              },
-            ),
+            _buildSectionHeader('Identity'),
             const SizedBox(height: 16),
-
-            // Description
-            TextFormField(
-              controller: _descriptionController,
-              decoration: const InputDecoration(
-                labelText: 'Description (Optional)',
-                border: OutlineInputBorder(),
-                prefixIcon: Icon(Icons.description),
+            _buildInputCard([
+              AppTextField(
+                label: 'Community Name',
+                controller: _nameController,
+                hint: 'e.g. Surat Entrepreneurs',
+                validator: (v) => v?.isEmpty ?? true ? 'Name is required' : null,
               ),
-              maxLines: 3,
-            ),
-            const SizedBox(height: 24),
-
-            // Visibility Selection
-            const Text(
-              'Group Visibility',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 8),
-            Card(
-              child: Column(
-                children: [
-                  RadioListTile<GroupVisibility>(
-                    title: Text(GroupVisibility.public.displayName),
-                    subtitle: Text(GroupVisibility.public.description),
-                    value: GroupVisibility.public,
-                    groupValue: _selectedVisibility,
-                    onChanged: (value) {
-                      setState(() {
-                        _selectedVisibility = value!;
-                        _selectedMemberIds.clear();
-                      });
-                    },
-                  ),
-                  const Divider(height: 1),
-                  RadioListTile<GroupVisibility>(
-                    title: Text(GroupVisibility.limited.displayName),
-                    subtitle: Text(GroupVisibility.limited.description),
-                    value: GroupVisibility.limited,
-                    groupValue: _selectedVisibility,
-                    onChanged: (value) {
-                      setState(() => _selectedVisibility = value!);
-                    },
-                  ),
-                ],
+              const SizedBox(height: 20),
+              AppTextField(
+                label: 'Mission Description',
+                controller: _descriptionController,
+                hint: 'What is this community about?',
+                maxLines: 3,
               ),
-            ),
-            const SizedBox(height: 24),
-
-            // Member Selection (for limited groups)
+            ]),
+            const SizedBox(height: 32),
+            _buildSectionHeader('Privacy & Access'),
+            const SizedBox(height: 16),
+            _buildVisibilityCard(),
+            const SizedBox(height: 32),
             if (_selectedVisibility == GroupVisibility.limited) ...[
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              _buildSectionHeader('Invite Guardians'),
+              const SizedBox(height: 16),
+              _buildMemberSelector(),
+              const SizedBox(height: 32),
+            ],
+            const SizedBox(height: 16),
+            AppButton(
+              text: 'Establish Community',
+              isLoading: _isCreating,
+              onPressed: _isCreating ? null : _createGroup,
+            ),
+            const SizedBox(height: 40),
+          ],
+        ),
+      ).animate().fadeIn(duration: 500.ms),
+    );
+  }
+
+  Widget _buildSectionHeader(String title) {
+    return Text(
+      title.toUpperCase(),
+      style: GoogleFonts.outfit(
+        fontSize: 12,
+        fontWeight: FontWeight.w800,
+        color: AppColors.textMuted,
+        letterSpacing: 1.2,
+      ),
+    );
+  }
+
+  Widget _buildInputCard(List<Widget> children) {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(28),
+        border: Border.all(color: AppColors.border.withAlpha(40)),
+        boxShadow: [
+          BoxShadow(color: Colors.black.withAlpha(5), blurRadius: 20, offset: const Offset(0, 10)),
+        ],
+      ),
+      child: Column(children: children),
+    ).animate().slideY(begin: 0.1, end: 0, duration: 400.ms);
+  }
+
+  Widget _buildVisibilityCard() {
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.background,
+        borderRadius: BorderRadius.circular(28),
+        border: Border.all(color: AppColors.border.withAlpha(30)),
+      ),
+      child: Column(
+        children: [
+          _buildVisibilityOption(
+            GroupVisibility.public,
+            Icons.public_rounded,
+            const Color(0xFF3B82F6),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(left: 64),
+            child: Divider(height: 1, color: AppColors.border.withAlpha(30)),
+          ),
+          _buildVisibilityOption(
+            GroupVisibility.limited,
+            Icons.lock_person_rounded,
+            const Color(0xFF8B5CF6),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildVisibilityOption(GroupVisibility visibility, IconData icon, Color color) {
+    return InkWell(
+      onTap: () => setState(() {
+        _selectedVisibility = visibility;
+        if (visibility == GroupVisibility.public) _selectedMemberIds.clear();
+      }),
+      borderRadius: BorderRadius.circular(28),
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: color.withAlpha(15),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Icon(icon, color: color, size: 24),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'Select Members',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                  ),
                   Text(
-                    '${_selectedMemberIds.length} selected',
-                    style: TextStyle(color: Colors.grey[600]),
+                    visibility.displayName,
+                    style: GoogleFonts.outfit(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    visibility.description,
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 12,
+                      color: AppColors.textSecondary,
+                      height: 1.4,
+                    ),
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
-              if (_isLoadingUsers)
-                const Center(
-                  child: Padding(
-                    padding: EdgeInsets.all(16),
-                    child: CircularProgressIndicator(),
-                  ),
-                )
-              else if (_availableUsers.isEmpty)
-                const Card(
-                  child: Padding(
-                    padding: EdgeInsets.all(16),
-                    child: Text('No users available'),
-                  ),
-                )
-              else
-                Card(
-                  child: ListView.builder(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    itemCount: _availableUsers.length,
-                    itemBuilder: (context, index) {
-                      final user = _availableUsers[index];
-                      final isSelected = _selectedMemberIds.contains(user.id);
-                      return CheckboxListTile(
-                        title: Text(user.fullName ?? user.email),
-                        subtitle: Text(user.email),
-                        secondary: CircleAvatar(
-                          backgroundImage: user.profileImageUrl != null
-                              ? NetworkImage(user.profileImageUrl!)
-                              : null,
-                          child: user.profileImageUrl == null
-                              ? Text(
-                                  (user.fullName ?? user.email)[0]
-                                      .toUpperCase(),
-                                )
-                              : null,
-                        ),
-                        value: isSelected,
-                        onChanged: (checked) {
-                          setState(() {
-                            if (checked == true) {
-                              _selectedMemberIds.add(user.id);
-                            } else {
-                              _selectedMemberIds.remove(user.id);
-                            }
-                          });
-                        },
-                      );
-                    },
-                  ),
-                ),
-              const SizedBox(height: 24),
-            ],
-
-            // Create Button
-            ElevatedButton(
-              onPressed: _createGroup,
-              style: ElevatedButton.styleFrom(
-                padding: const EdgeInsets.all(16),
-              ),
-              child: const Text('Create Group'),
+            ),
+            Radio<GroupVisibility>(
+              value: visibility,
+              groupValue: _selectedVisibility,
+              activeColor: AppColors.primary,
+              onChanged: (v) => setState(() {
+                _selectedVisibility = v!;
+                if (v == GroupVisibility.public) _selectedMemberIds.clear();
+              }),
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildMemberSelector() {
+    if (_isLoadingUsers) {
+      return Center(child: Padding(padding: const EdgeInsets.all(32), child: AppLoading.circular()));
+    }
+
+    if (_availableUsers.isEmpty) {
+      return Container(
+        padding: const EdgeInsets.all(24),
+        decoration: BoxDecoration(
+          color: AppColors.background,
+          borderRadius: BorderRadius.circular(24),
+        ),
+        child: Center(
+          child: Text(
+            'No other approved users to invite.',
+            style: GoogleFonts.plusJakartaSans(color: AppColors.textMuted),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(28),
+        border: Border.all(color: AppColors.border.withAlpha(40)),
+        boxShadow: [
+          BoxShadow(color: Colors.black.withAlpha(5), blurRadius: 15, offset: const Offset(0, 8)),
+        ],
+      ),
+      child: ListView.separated(
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        itemCount: _availableUsers.length,
+        separatorBuilder: (context, index) => Padding(
+          padding: const EdgeInsets.only(left: 72),
+          child: Divider(height: 1, color: AppColors.border.withAlpha(30)),
+        ),
+        itemBuilder: (context, index) {
+          final user = _availableUsers[index];
+          final isSelected = _selectedMemberIds.contains(user.id);
+          return CheckboxListTile(
+            value: isSelected,
+            activeColor: AppColors.primary,
+            checkboxShape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+            onChanged: (v) {
+              setState(() {
+                if (v == true) {
+                  _selectedMemberIds.add(user.id);
+                } else {
+                  _selectedMemberIds.remove(user.id);
+                }
+              });
+            },
+            title: Text(
+              user.fullName ?? user.email,
+              style: GoogleFonts.outfit(fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+            ),
+            subtitle: Text(user.email, style: GoogleFonts.plusJakartaSans(fontSize: 12)),
+            secondary: Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: AppColors.primary.withAlpha(15),
+                shape: BoxShape.circle,
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(22),
+                child: user.profileImageUrl != null
+                    ? Image.network(user.profileImageUrl!, fit: BoxFit.cover)
+                    : Center(
+                        child: Text(
+                          (user.fullName ?? user.email)[0].toUpperCase(),
+                          style: GoogleFonts.outfit(color: AppColors.primary, fontWeight: FontWeight.bold),
+                        ),
+                      ),
+              ),
+            ),
+          );
+        },
       ),
     );
   }

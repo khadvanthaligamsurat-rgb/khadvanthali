@@ -1,15 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:flutter_animate/flutter_animate.dart';
+import 'package:google_fonts/google_fonts.dart';
 import '../../providers/advertisement_provider.dart';
+import '../../config/app_colors.dart';
+import '../../widgets/custom/app_loading.dart';
+import '../../widgets/advertisement_card.dart';
 import 'create_advertisement_screen.dart';
+import 'user_advertisements_screen.dart';
 
-/// Instagram-style advertisement feed
 class AdvertisementFeedScreen extends StatefulWidget {
   const AdvertisementFeedScreen({super.key});
 
   @override
-  State<AdvertisementFeedScreen> createState() =>
-      _AdvertisementFeedScreenState();
+  State<AdvertisementFeedScreen> createState() => _AdvertisementFeedScreenState();
 }
 
 class _AdvertisementFeedScreenState extends State<AdvertisementFeedScreen> {
@@ -35,9 +39,7 @@ class _AdvertisementFeedScreenState extends State<AdvertisementFeedScreen> {
   }
 
   void _onScroll() {
-    if (_scrollController.position.pixels >=
-        _scrollController.position.maxScrollExtent - 200) {
-      // Load more when near bottom
+    if (_scrollController.position.pixels >= _scrollController.position.maxScrollExtent - 200) {
       final adProvider = context.read<AdvertisementProvider>();
       if (!adProvider.isLoadingMore) {
         adProvider.loadMoreAdvertisements();
@@ -48,113 +50,171 @@ class _AdvertisementFeedScreenState extends State<AdvertisementFeedScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: Colors.white,
       appBar: AppBar(
-        title: const Text('Advertisements'),
+        title: Text(
+          'Community Feed',
+          style: GoogleFonts.outfit(
+            fontWeight: FontWeight.bold,
+            color: AppColors.textPrimary,
+          ),
+        ),
+        backgroundColor: Colors.white,
+        elevation: 0,
+        centerTitle: false,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20, color: AppColors.textPrimary),
+          onPressed: () => Navigator.pop(context),
+        ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.add_photo_alternate),
-            onPressed: () async {
-              await Navigator.push(
+            icon: Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: AppColors.primary.withAlpha(20),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(Icons.person_outline_rounded, color: AppColors.primary, size: 20),
+            ),
+            tooltip: 'My Advertisements',
+            onPressed: () {
+              Navigator.push(
                 context,
-                MaterialPageRoute(
-                  builder: (context) => const CreateAdvertisementScreen(),
-                ),
+                MaterialPageRoute(builder: (context) => const UserAdvertisementsScreen()),
               );
-              _loadAdvertisements();
             },
           ),
+          const SizedBox(width: 8),
         ],
       ),
       body: Consumer<AdvertisementProvider>(
         builder: (context, adProvider, child) {
           if (adProvider.isLoading && adProvider.advertisements.isEmpty) {
-            return const Center(child: CircularProgressIndicator());
+            return _buildShimmerLoading();
           }
 
           if (adProvider.advertisements.isEmpty) {
-            return const Center(child: Text('No advertisements yet'));
+            return _buildEmptyState();
           }
 
           return RefreshIndicator(
-            onRefresh: () => adProvider.refreshFeed(),
+            color: AppColors.primary,
+            backgroundColor: Colors.white,
+            onRefresh: _loadAdvertisements,
             child: ListView.builder(
               controller: _scrollController,
-              itemCount:
-                  adProvider.advertisements.length +
-                  (adProvider.isLoadingMore ? 1 : 0),
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              itemCount: adProvider.advertisements.length + (adProvider.isLoadingMore ? 1 : 0),
+              physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
               itemBuilder: (context, index) {
                 if (index == adProvider.advertisements.length) {
-                  return const Center(
-                    child: Padding(
-                      padding: EdgeInsets.all(16),
-                      child: CircularProgressIndicator(),
-                    ),
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 32),
+                    child: Center(child: AppLoading.circular()),
                   );
                 }
 
                 final ad = adProvider.advertisements[index];
-
-                return Card(
-                  margin: const EdgeInsets.symmetric(
-                    vertical: 8,
-                    horizontal: 12,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // Header with user info
-                      ListTile(
-                        leading: const CircleAvatar(child: Icon(Icons.person)),
-                        title: Text(ad.userEmail ?? 'Unknown'),
-                        subtitle: Text(_formatDate(ad.createdAt)),
-                      ),
-
-                      // Image
-                      Image.network(
-                        ad.imageUrl,
-                        width: double.infinity,
-                        fit: BoxFit.cover,
-                        loadingBuilder: (context, child, loadingProgress) {
-                          if (loadingProgress == null) return child;
-                          return Container(
-                            height: 300,
-                            color: Colors.grey.shade200,
-                            child: const Center(
-                              child: CircularProgressIndicator(),
-                            ),
-                          );
-                        },
-                      ),
-
-                      // Caption
-                      if (ad.caption != null)
-                        Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: Text(ad.caption!),
-                        ),
-                    ],
-                  ),
-                );
+                return AdvertisementCard(ad: ad, index: index);
               },
             ),
           );
         },
       ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () async {
+          await Navigator.push(
+            context,
+            MaterialPageRoute(builder: (context) => const CreateAdvertisementScreen()),
+          );
+          _loadAdvertisements();
+        },
+        backgroundColor: AppColors.primary,
+        elevation: 4,
+        highlightElevation: 2,
+        icon: const Icon(Icons.add_rounded, color: Colors.white),
+        label: Text(
+          'Post Ad',
+          style: GoogleFonts.outfit(fontWeight: FontWeight.bold, color: Colors.white),
+        ),
+      ).animate().scale(delay: 400.ms, curve: Curves.elasticOut),
     );
   }
 
-  String _formatDate(DateTime dateTime) {
-    final now = DateTime.now();
-    final difference = now.difference(dateTime);
+  Widget _buildEmptyState() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 40),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(32),
+              decoration: BoxDecoration(
+                color: AppColors.primary.withAlpha(15),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                Icons.campaign_outlined, 
+                size: 64, 
+                color: AppColors.primary.withAlpha(80),
+              ),
+            ).animate().scale(duration: 600.ms, curve: Curves.elasticOut),
+            const SizedBox(height: 32),
+            Text(
+              'No announcements yet',
+              style: GoogleFonts.outfit(
+                fontSize: 22, 
+                fontWeight: FontWeight.bold, 
+                color: AppColors.textPrimary,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'Be the first to share something with the community!',
+              textAlign: TextAlign.center,
+              style: GoogleFonts.plusJakartaSans(
+                color: AppColors.textSecondary, 
+                fontSize: 15, 
+                height: 1.5,
+              ),
+            ),
+          ],
+        ),
+      ),
+    ).animate().fadeIn();
+  }
 
-    if (difference.inDays > 0) {
-      return '${difference.inDays} day${difference.inDays > 1 ? 's' : ''} ago';
-    } else if (difference.inHours > 0) {
-      return '${difference.inHours} hour${difference.inHours > 1 ? 's' : ''} ago';
-    } else if (difference.inMinutes > 0) {
-      return '${difference.inMinutes} minute${difference.inMinutes > 1 ? 's' : ''} ago';
-    } else {
-      return 'Just now';
-    }
+  Widget _buildShimmerLoading() {
+    return ListView.builder(
+      padding: const EdgeInsets.all(20),
+      itemCount: 3,
+      itemBuilder: (context, index) => Container(
+        margin: const EdgeInsets.only(bottom: 32),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const AppLoading(width: 44, height: 44, borderRadius: 22),
+                const SizedBox(width: 12),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: const [
+                    AppLoading(width: 140, height: 16, borderRadius: 4),
+                    SizedBox(height: 8),
+                    AppLoading(width: 80, height: 12, borderRadius: 4),
+                  ],
+                ),
+              ],
+            ),
+            const SizedBox(height: 20),
+            const AppLoading(width: double.infinity, height: 240, borderRadius: 24),
+            const SizedBox(height: 12),
+            const AppLoading(width: 200, height: 16, borderRadius: 4),
+          ],
+        ),
+      ).animate().fadeIn(delay: (index * 100).ms),
+    );
   }
 }

@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_animate/flutter_animate.dart';
+import 'package:google_fonts/google_fonts.dart';
 import '../../services/group_service.dart';
 import '../../models/group_model.dart';
+import '../../config/app_colors.dart';
+import '../../widgets/custom/app_button.dart';
+import '../../widgets/custom/app_text_field.dart';
 import 'group_permissions_screen.dart';
 import 'group_members_management_screen.dart';
 
-/// Admin-only group control panel
 class GroupControlPanelScreen extends StatefulWidget {
   final GroupModel group;
 
@@ -47,13 +51,24 @@ class _GroupControlPanelScreenState extends State<GroupControlPanelScreen> {
 
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Group updated successfully')),
+        SnackBar(
+          content: const Text('Community updated successfully'),
+          backgroundColor: AppColors.success,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        ),
       );
+      _reloadGroupData();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Failed to update group: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Update failed: $e'),
+          backgroundColor: AppColors.error,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        ),
+      );
     }
   }
 
@@ -66,7 +81,7 @@ class _GroupControlPanelScreenState extends State<GroupControlPanelScreen> {
         });
       }
     } catch (e) {
-      // Handle error silently
+      debugPrint('Error reloading group: $e');
     }
   }
 
@@ -74,19 +89,44 @@ class _GroupControlPanelScreenState extends State<GroupControlPanelScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Delete Group'),
-        content: const Text(
-          'Are you sure you want to delete this group? This action cannot be undone.',
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+        title: Text(
+          'Delete Community',
+          style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 22, color: AppColors.error),
+        ),
+        content: Text(
+          'Are you absolutely sure? This will permanently remove all messages, members, and data for this community. This action cannot be undone.',
+          style: GoogleFonts.plusJakartaSans(fontSize: 14, color: AppColors.textSecondary, height: 1.5),
         ),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            style: TextButton.styleFrom(foregroundColor: Colors.red),
-            child: const Text('Delete'),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextButton(
+                    onPressed: () => Navigator.pop(context, false),
+                    child: Text(
+                      'Cancel',
+                      style: GoogleFonts.plusJakartaSans(
+                        color: AppColors.textSecondary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: AppButton(
+                    text: 'Eliminate',
+                    backgroundColor: AppColors.error,
+                    onPressed: () => Navigator.pop(context, true),
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -101,214 +141,356 @@ class _GroupControlPanelScreenState extends State<GroupControlPanelScreen> {
       Navigator.pop(context); // Close control panel
       Navigator.pop(context); // Close group info
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Group deleted successfully')),
+        SnackBar(
+          content: const Text('Community eliminated successfully'),
+          backgroundColor: Colors.black87,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        ),
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Failed to delete group: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Elimination failed: $e'),
+          backgroundColor: AppColors.error,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Group Control Panel')),
+      backgroundColor: Colors.white,
+      appBar: AppBar(
+        title: Text(
+          'Guardian controls',
+          style: GoogleFonts.outfit(fontWeight: FontWeight.bold),
+        ),
+        backgroundColor: Colors.white,
+        elevation: 0,
+        centerTitle: false,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
+          onPressed: () => Navigator.pop(context),
+        ),
+      ),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        physics: const BouncingScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(24, 8, 24, 40),
         children: [
-          // Group Settings Section
-          const Text(
-            'Group Settings',
-            style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+          _buildInfoSection(),
+          const SizedBox(height: 32),
+          _buildVisibilitySection(),
+          const SizedBox(height: 32),
+          _buildManagementSection(),
+          const SizedBox(height: 48),
+          _buildDangerZone(),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSectionTitle(String title) {
+    return Text(
+      title,
+      style: GoogleFonts.outfit(
+        fontSize: 18,
+        fontWeight: FontWeight.bold,
+        color: AppColors.textPrimary,
+      ),
+    ).animate().fadeIn(duration: 400.ms).slideX(begin: -0.05, end: 0);
+  }
+
+  Widget _buildInfoSection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildSectionTitle('Community Identity'),
+        const SizedBox(height: 16),
+        Container(
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: AppColors.border.withAlpha(40)),
+            boxShadow: [
+              BoxShadow(color: Colors.black.withAlpha(5), blurRadius: 15, offset: const Offset(0, 8)),
+            ],
           ),
-          const SizedBox(height: 16),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
+          child: Column(
+            children: [
+              AppTextField(
+                label: 'Community Name',
+                controller: _nameController,
+                hint: 'e.g. Global Leaders',
+              ),
+              const SizedBox(height: 20),
+              AppTextField(
+                label: 'Description',
+                controller: _descriptionController,
+                hint: 'A place for everyone...',
+                maxLines: 4,
+              ),
+              const SizedBox(height: 24),
+              AppButton(
+                text: 'Sync changes',
+                onPressed: _updateGroupInfo,
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildVisibilitySection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildSectionTitle('Visibility Preference'),
+        const SizedBox(height: 16),
+        Container(
+          decoration: BoxDecoration(
+            color: AppColors.background,
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: AppColors.border.withAlpha(30)),
+          ),
+          child: Column(
+            children: [
+              _buildVisibilityOption(
+                'Public Access',
+                'Anyone can find and join this community hub.',
+                'public',
+                Icons.public_rounded,
+                Colors.blueAccent,
+              ),
+              Padding(
+                padding: const EdgeInsets.only(left: 64),
+                child: Divider(height: 1, color: AppColors.border.withAlpha(30)),
+              ),
+              _buildVisibilityOption(
+                'Limited Circle',
+                'Only members with explicit invitations can enter.',
+                'limited',
+                Icons.lock_person_rounded,
+                Colors.indigoAccent,
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildVisibilityOption(String title, String subtitle, String value, IconData icon, Color color) {
+    return InkWell(
+      onTap: () async {
+        try {
+          await _groupService.updateGroupVisibility(_currentGroup.id, value);
+          if (mounted) {
+            await _reloadGroupData();
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text('Visibility set to ${value.toUpperCase()}'),
+                backgroundColor: AppColors.primary,
+                behavior: SnackBarBehavior.floating,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              ),
+            );
+          }
+        } catch (e) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('Failed: $e'), backgroundColor: AppColors.error),
+            );
+          }
+        }
+      },
+      borderRadius: BorderRadius.circular(24),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: color.withAlpha(15),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Icon(icon, color: color, size: 22),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
               child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  TextField(
-                    controller: _nameController,
-                    decoration: const InputDecoration(
-                      labelText: 'Group Name',
-                      border: OutlineInputBorder(),
+                  Text(
+                    title,
+                    style: GoogleFonts.outfit(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.textPrimary,
                     ),
                   ),
-                  const SizedBox(height: 16),
-                  TextField(
-                    controller: _descriptionController,
-                    decoration: const InputDecoration(
-                      labelText: 'Description',
-                      border: OutlineInputBorder(),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 12,
+                      color: AppColors.textSecondary,
                     ),
-                    maxLines: 3,
-                  ),
-                  const SizedBox(height: 16),
-                  ElevatedButton(
-                    onPressed: _updateGroupInfo,
-                    child: const Text('Save Changes'),
                   ),
                 ],
               ),
             ),
-          ),
-          const SizedBox(height: 24),
-
-          // Visibility Section
-          const Text(
-            'Visibility',
-            style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 16),
-          Card(
-            child: Column(
-              children: [
-                RadioListTile<String>(
-                  title: const Text('Public'),
-                  subtitle: const Text('Visible and accessible to all users'),
-                  value: 'public',
-                  groupValue: _currentGroup.visibility,
-                  onChanged: (value) async {
-                    if (value != null) {
-                      try {
-                        await _groupService.updateGroupVisibility(
-                          _currentGroup.id,
-                          value,
-                        );
-                        if (mounted) {
-                          await _reloadGroupData();
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Visibility updated to Public'),
-                            ),
-                          );
-                        }
-                      } catch (e) {
-                        if (mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text('Failed to update visibility: $e'),
-                            ),
-                          );
-                        }
-                      }
-                    }
-                  },
-                ),
-                const Divider(height: 1),
-                RadioListTile<String>(
-                  title: const Text('Limited'),
-                  subtitle: const Text('Only visible to selected members'),
-                  value: 'limited',
-                  groupValue: _currentGroup.visibility,
-                  onChanged: (value) async {
-                    if (value != null) {
-                      try {
-                        await _groupService.updateGroupVisibility(
-                          _currentGroup.id,
-                          value,
-                        );
-                        if (mounted) {
-                          await _reloadGroupData();
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Visibility updated to Limited'),
-                            ),
-                          );
-                        }
-                      } catch (e) {
-                        if (mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text('Failed to update visibility: $e'),
-                            ),
-                          );
-                        }
-                      }
-                    }
-                  },
-                ),
-              ],
+            Radio<String>(
+              value: value,
+              groupValue: _currentGroup.visibility,
+              activeColor: AppColors.primary,
+              onChanged: (v) {}, // Handled by InkWell
             ),
-          ),
-          const SizedBox(height: 24),
-
-          // Permissions Section
-          const Text(
-            'Permissions',
-            style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 16),
-          Card(
-            child: ListTile(
-              leading: const Icon(Icons.security),
-              title: const Text('Manage Permissions'),
-              subtitle: const Text('Control what members can send'),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) =>
-                        GroupPermissionsScreen(group: _currentGroup),
-                  ),
-                );
-              },
-            ),
-          ),
-          const SizedBox(height: 24),
-
-          // Members Section
-          const Text(
-            'Members',
-            style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 16),
-          Card(
-            child: ListTile(
-              leading: const Icon(Icons.people),
-              title: const Text('Manage Members'),
-              subtitle: const Text('Add, remove, or change member roles'),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) =>
-                        GroupMembersManagementScreen(group: _currentGroup),
-                  ),
-                );
-              },
-            ),
-          ),
-          const SizedBox(height: 24),
-
-          // Danger Zone
-          const Text(
-            'Danger Zone',
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
-              color: Colors.red,
-            ),
-          ),
-          const SizedBox(height: 16),
-          Card(
-            color: Colors.red[50],
-            child: ListTile(
-              leading: const Icon(Icons.delete_forever, color: Colors.red),
-              title: const Text(
-                'Delete Group',
-                style: TextStyle(color: Colors.red),
-              ),
-              subtitle: const Text('Permanently delete this group'),
-              onTap: _deleteGroup,
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
+  }
+
+  Widget _buildManagementSection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildSectionTitle('Active Management'),
+        const SizedBox(height: 16),
+        _buildActionTile(
+          'Security Permissions',
+          'Control what content members can broadcast.',
+          Icons.verified_user_rounded,
+          Colors.orangeAccent,
+          () => Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (context) => GroupPermissionsScreen(group: _currentGroup),
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+        _buildActionTile(
+          'Member Oversight',
+          'Add, remove, or modify guardian roles.',
+          Icons.people_alt_rounded,
+          Colors.tealAccent.shade700,
+          () => Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (context) => GroupMembersManagementScreen(group: _currentGroup),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildActionTile(String title, String subtitle, IconData icon, Color color, VoidCallback onTap) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: AppColors.border.withAlpha(40)),
+        boxShadow: [
+          BoxShadow(color: Colors.black.withAlpha(5), blurRadius: 10, offset: const Offset(0, 4)),
+        ],
+      ),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(24),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: color.withAlpha(15),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Icon(icon, color: color, size: 22),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: GoogleFonts.outfit(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 12,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(Icons.chevron_right_rounded, color: AppColors.textMuted.withAlpha(120)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDangerZone() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildSectionTitle('Safety Net'),
+        const SizedBox(height: 16),
+        Container(
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            color: AppColors.error.withAlpha(10),
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: AppColors.error.withAlpha(20)),
+          ),
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.report_problem_rounded, color: AppColors.error, size: 20),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      'Community elimination is non-reversible.',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 14,
+                        color: AppColors.error,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 20),
+              AppButton(
+                text: 'Erase community',
+                backgroundColor: AppColors.error,
+                onPressed: _deleteGroup,
+              ),
+            ],
+          ),
+        ),
+      ],
+    ).animate().fadeIn(delay: 400.ms);
   }
 }

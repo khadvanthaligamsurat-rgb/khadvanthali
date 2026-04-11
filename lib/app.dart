@@ -10,6 +10,9 @@ import 'screens/family/family_members_setup_screen.dart';
 import 'screens/dashboard/main_dashboard_screen.dart';
 import 'config/theme.dart';
 
+import 'screens/splash_screen.dart';
+import 'widgets/custom/app_loading.dart';
+
 /// Root application widget
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
@@ -27,17 +30,30 @@ class MyApp extends StatelessWidget {
 }
 
 // Authentication gate - routes based on auth state
-class AuthGate extends StatelessWidget {
+class AuthGate extends StatefulWidget {
   const AuthGate({super.key});
 
   @override
+  State<AuthGate> createState() => _AuthGateState();
+}
+
+class _AuthGateState extends State<AuthGate> {
+  bool _showSplash = true;
+
+  @override
   Widget build(BuildContext context) {
+    if (_showSplash) {
+      return SplashScreen(
+        onFinish: () => setState(() => _showSplash = false),
+      );
+    }
+
     return Consumer<AuthProvider>(
       builder: (context, authProvider, child) {
         // Loading state
         if (authProvider.isLoading) {
-          return const Scaffold(
-            body: Center(child: CircularProgressIndicator()),
+          return Scaffold(
+            body: Center(child: AppLoading.circular()),
           );
         }
 
@@ -61,23 +77,20 @@ class AuthGate extends StatelessWidget {
         // Check if needs family head registration
         if (user.needsFamilyHeadRegistration) {
           return FutureBuilder<bool>(
-            // Use service directly to avoid side effects during build
             future: _checkFamilyExists(user.id),
             builder: (context, snapshot) {
               if (snapshot.connectionState == ConnectionState.waiting) {
-                return const Scaffold(
-                  body: Center(child: CircularProgressIndicator()),
+                return Scaffold(
+                  body: Center(child: AppLoading.circular()),
                 );
               }
 
               final familyExists = snapshot.data ?? false;
 
-              // If family data exists, user has already registered - go to dashboard
               if (familyExists) {
                 return const MainDashboardScreen();
               }
 
-              // No family data - show registration form
               return const FamilyHeadFormScreen();
             },
           );
@@ -86,30 +99,25 @@ class AuthGate extends StatelessWidget {
         // If user is a family head, check if they have added any family members
         if (user.isFamilyHead == true) {
           return FutureBuilder<int>(
-            // Use service directly to avoid side effects during build
             future: _checkFamilyMembersCount(user.id),
             builder: (context, snapshot) {
               if (snapshot.connectionState == ConnectionState.waiting) {
-                return const Scaffold(
-                  body: Center(child: CircularProgressIndicator()),
+                return Scaffold(
+                  body: Center(child: AppLoading.circular()),
                 );
               }
 
               final memberCount = snapshot.data ?? 0;
 
-              // If only head exists (or no one), prompt to add family members
-              // We check <= 1 because the head is now added as a member automatically
               if (memberCount <= 1) {
                 return const FamilyMembersSetupScreen();
               }
 
-              // Has members or something went wrong - go to dashboard
               return const MainDashboardScreen();
             },
           );
         }
 
-        // Approved - show dashboard
         return const MainDashboardScreen();
       },
     );

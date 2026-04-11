@@ -15,6 +15,9 @@ class AppConstants {
   static const String googleClientId =
       '503324263072-tkniqh5nd7h554fb8a05oeo8meefnm4u.apps.googleusercontent.com';
 
+  // OneSignal Configuration
+  static const String oneSignalAppId = '4b5671f4-8910-49e4-ada8-4d05d4e4b9dc';
+
   // Web App Configuration
   static const String productionWebUrl = 'https://khadvanthali.web.app';
 

@@ -7,6 +7,7 @@ import '../../providers/auth_provider.dart';
 import '../../providers/family_provider.dart';
 import '../../providers/file_upload_provider.dart';
 import 'family_members_setup_screen.dart';
+import 'add_family_member_screen.dart';
 
 /// Multi-step family head registration form
 class FamilyHeadFormScreen extends StatefulWidget {
@@ -212,12 +213,29 @@ class _FamilyHeadFormScreenState extends State<FamilyHeadFormScreen> {
         const SnackBar(content: Text('Registration completed successfully!')),
       );
 
-      // Navigate to family members setup screen
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute(
-          builder: (context) => const FamilyMembersSetupScreen(),
-        ),
-      );
+      // If married, mandatory spouse addition
+      if (_maritalStatus == MaritalStatus.married) {
+        final spouseRelationship = _gender == 'Male' ? 'Wife' : (_gender == 'Female' ? 'Husband' : 'Spouse');
+        
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute(
+            builder: (context) => AddFamilyMemberScreen(
+              familyHeadId: authProvider.currentUser!.id,
+              isInitialSetup: true,
+              prefilledRelationship: spouseRelationship,
+              prefilledSurname: surname,
+              prefilledGender: _gender == 'Male' ? 'Female' : (_gender == 'Female' ? 'Male' : null),
+            ),
+          ),
+        );
+      } else {
+        // Navigate to family members setup screen
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute(
+            builder: (context) => const FamilyMembersSetupScreen(),
+          ),
+        );
+      }
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(

@@ -4,11 +4,7 @@ class GroupMemberRoleModel {
   final String groupId;
   final String userId;
   final String role; // 'admin', 'member', 'restricted'
-  final bool? canSendMessages;
-  final bool? canSendVideo;
-  final bool? canSendFiles;
-  final bool? canSendImages;
-  final DateTime assignedAt;
+  final DateTime joinedAt;
   final String? assignedBy;
 
   GroupMemberRoleModel({
@@ -16,11 +12,7 @@ class GroupMemberRoleModel {
     required this.groupId,
     required this.userId,
     required this.role,
-    this.canSendMessages,
-    this.canSendVideo,
-    this.canSendFiles,
-    this.canSendImages,
-    required this.assignedAt,
+    required this.joinedAt,
     this.assignedBy,
   });
 
@@ -30,11 +22,7 @@ class GroupMemberRoleModel {
       groupId: json['group_id'] as String,
       userId: json['user_id'] as String,
       role: json['role'] as String,
-      canSendMessages: json['can_send_messages'] as bool?,
-      canSendVideo: json['can_send_video'] as bool?,
-      canSendFiles: json['can_send_files'] as bool?,
-      canSendImages: json['can_send_images'] as bool?,
-      assignedAt: DateTime.parse(json['assigned_at'] as String),
+      joinedAt: DateTime.parse(json['joined_at'] as String),
       assignedBy: json['assigned_by'] as String?,
     );
   }
@@ -45,11 +33,7 @@ class GroupMemberRoleModel {
       'group_id': groupId,
       'user_id': userId,
       'role': role,
-      'can_send_messages': canSendMessages,
-      'can_send_video': canSendVideo,
-      'can_send_files': canSendFiles,
-      'can_send_images': canSendImages,
-      'assigned_at': assignedAt.toIso8601String(),
+      'joined_at': joinedAt.toIso8601String(),
       'assigned_by': assignedBy,
     };
   }
@@ -63,11 +47,7 @@ class GroupMemberRoleModel {
     String? groupId,
     String? userId,
     String? role,
-    bool? canSendMessages,
-    bool? canSendVideo,
-    bool? canSendFiles,
-    bool? canSendImages,
-    DateTime? assignedAt,
+    DateTime? joinedAt,
     String? assignedBy,
   }) {
     return GroupMemberRoleModel(
@@ -75,11 +55,7 @@ class GroupMemberRoleModel {
       groupId: groupId ?? this.groupId,
       userId: userId ?? this.userId,
       role: role ?? this.role,
-      canSendMessages: canSendMessages ?? this.canSendMessages,
-      canSendVideo: canSendVideo ?? this.canSendVideo,
-      canSendFiles: canSendFiles ?? this.canSendFiles,
-      canSendImages: canSendImages ?? this.canSendImages,
-      assignedAt: assignedAt ?? this.assignedAt,
+      joinedAt: joinedAt ?? this.joinedAt,
       assignedBy: assignedBy ?? this.assignedBy,
     );
   }
