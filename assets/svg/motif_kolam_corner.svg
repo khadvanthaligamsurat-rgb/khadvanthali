@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80" width="80" height="80">
+  <g stroke="#E07A1B" stroke-width="1.2" fill="none" opacity="0.55">
+    <circle cx="40" cy="40" r="6"></circle>
+    <circle cx="40" cy="40" r="14"></circle>
+    <circle cx="40" cy="40" r="22"></circle>
+    <circle cx="40" cy="40" r="30" stroke-dasharray="2 4"></circle>
+      <line x1="40" y1="14" x2="40" y2="6" transform="rotate(0 40 40)"></line>
+      <line x1="40" y1="14" x2="40" y2="6" transform="rotate(45 40 40)"></line>
+      <line x1="40" y1="14" x2="40" y2="6" transform="rotate(90 40 40)"></line>
+      <line x1="40" y1="14" x2="40" y2="6" transform="rotate(135 40 40)"></line>
+      <line x1="40" y1="14" x2="40" y2="6" transform="rotate(180 40 40)"></line>
+      <line x1="40" y1="14" x2="40" y2="6" transform="rotate(225 40 40)"></line>
+      <line x1="40" y1="14" x2="40" y2="6" transform="rotate(270 40 40)"></line>
+      <line x1="40" y1="14" x2="40" y2="6" transform="rotate(315 40 40)"></line>
+  </g>
+  <g opacity="0.7">
+      <path d="M40 26 Q44 30 40 34 Q36 30 40 26" fill="#E07A1B" transform="rotate(0 40 40)"></path>
+      <path d="M40 26 Q44 30 40 34 Q36 30 40 26" fill="#E07A1B" transform="rotate(90 40 40)"></path>
+      <path d="M40 26 Q44 30 40 34 Q36 30 40 26" fill="#E07A1B" transform="rotate(180 40 40)"></path>
+      <path d="M40 26 Q44 30 40 34 Q36 30 40 26" fill="#E07A1B" transform="rotate(270 40 40)"></path>
+  </g>
+</svg>

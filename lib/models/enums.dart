@@ -1,3 +1,102 @@
+/// Family position / title within the household
+enum FamilyPosition {
+  familyHead,
+  familyHeadWife,
+  son,
+  daughter,
+  father,
+  mother,
+  brother,
+  sister,
+  grandfather,
+  grandmother,
+  grandson,
+  granddaughter,
+  uncle,
+  aunt,
+  nephew,
+  niece,
+  other;
+
+  String get value {
+    switch (this) {
+      case FamilyPosition.familyHead:      return 'family_head';
+      case FamilyPosition.familyHeadWife:  return 'family_head_wife';
+      case FamilyPosition.son:             return 'son';
+      case FamilyPosition.daughter:        return 'daughter';
+      case FamilyPosition.father:          return 'father';
+      case FamilyPosition.mother:          return 'mother';
+      case FamilyPosition.brother:         return 'brother';
+      case FamilyPosition.sister:          return 'sister';
+      case FamilyPosition.grandfather:     return 'grandfather';
+      case FamilyPosition.grandmother:     return 'grandmother';
+      case FamilyPosition.grandson:        return 'grandson';
+      case FamilyPosition.granddaughter:   return 'granddaughter';
+      case FamilyPosition.uncle:           return 'uncle';
+      case FamilyPosition.aunt:            return 'aunt';
+      case FamilyPosition.nephew:          return 'nephew';
+      case FamilyPosition.niece:           return 'niece';
+      case FamilyPosition.other:           return 'other';
+    }
+  }
+
+  /// English display name
+  String get displayNameEn {
+    switch (this) {
+      case FamilyPosition.familyHead:      return 'Family Head';
+      case FamilyPosition.familyHeadWife:  return 'Family Head\'s Wife';
+      case FamilyPosition.son:             return 'Son';
+      case FamilyPosition.daughter:        return 'Daughter';
+      case FamilyPosition.father:          return 'Father';
+      case FamilyPosition.mother:          return 'Mother';
+      case FamilyPosition.brother:         return 'Brother';
+      case FamilyPosition.sister:          return 'Sister';
+      case FamilyPosition.grandfather:     return 'Grandfather';
+      case FamilyPosition.grandmother:     return 'Grandmother';
+      case FamilyPosition.grandson:        return 'Grandson';
+      case FamilyPosition.granddaughter:   return 'Granddaughter';
+      case FamilyPosition.uncle:           return 'Uncle';
+      case FamilyPosition.aunt:            return 'Aunt';
+      case FamilyPosition.nephew:          return 'Nephew';
+      case FamilyPosition.niece:           return 'Niece';
+      case FamilyPosition.other:           return 'Other';
+    }
+  }
+
+  /// Gujarati display name
+  String get displayNameGu {
+    switch (this) {
+      case FamilyPosition.familyHead:      return 'ઘરવડો';
+      case FamilyPosition.familyHeadWife:  return 'ઘરવડાની પત્ની';
+      case FamilyPosition.son:             return 'દીકરો';
+      case FamilyPosition.daughter:        return 'દીકરી';
+      case FamilyPosition.father:          return 'પિતા';
+      case FamilyPosition.mother:          return 'માતા';
+      case FamilyPosition.brother:         return 'ભાઈ';
+      case FamilyPosition.sister:          return 'બહેન';
+      case FamilyPosition.grandfather:     return 'દાદા';
+      case FamilyPosition.grandmother:     return 'દાદી';
+      case FamilyPosition.grandson:        return 'પૌત્ર';
+      case FamilyPosition.granddaughter:   return 'પૌત્રી';
+      case FamilyPosition.uncle:           return 'કાકા / મામા';
+      case FamilyPosition.aunt:            return 'કાકી / મામી';
+      case FamilyPosition.nephew:          return 'ભત્રીજો / ભાણો';
+      case FamilyPosition.niece:           return 'ભત્રીજી / ભાણી';
+      case FamilyPosition.other:           return 'અન્ય';
+    }
+  }
+
+  /// Combined label shown in dropdown: "Family Head · ઘરવડો"
+  String get label => '$displayNameEn · $displayNameGu';
+
+  static FamilyPosition fromString(String value) {
+    return FamilyPosition.values.firstWhere(
+      (e) => e.value == value,
+      orElse: () => FamilyPosition.other,
+    );
+  }
+}
+
 /// User role hierarchy
 enum UserRole {
   developer,

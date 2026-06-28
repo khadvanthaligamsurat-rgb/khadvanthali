@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:shimmer/shimmer.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import '../../config/app_colors.dart';
+import '../../config/app_spacing.dart';
 
 class AppLoading extends StatelessWidget {
   final double width;
@@ -18,29 +18,29 @@ class AppLoading extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Shimmer.fromColors(
-      baseColor: AppColors.border.withAlpha(127),
-      highlightColor: AppColors.surface,
+      baseColor: context.clrSand100,
+      highlightColor: context.clrCream,
       child: Container(
         width: width,
         height: height,
         decoration: BoxDecoration(
-          color: AppColors.surface,
+          color: context.clrSand100,
           borderRadius: BorderRadius.circular(borderRadius),
         ),
       ),
     );
   }
 
-  static Widget card({double height = 150}) {
+  static Widget card(BuildContext context, {double height = 150}) {
     return Shimmer.fromColors(
-      baseColor: AppColors.border.withAlpha(127),
-      highlightColor: AppColors.surface,
+      baseColor: context.clrSand100,
+      highlightColor: context.clrCream,
       child: Container(
         margin: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
         height: height,
         decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(24),
+          color: context.clrSand100,
+          borderRadius: AppRadii.cardLarge,
         ),
       ),
     );
@@ -51,19 +51,19 @@ class AppLoading extends StatelessWidget {
       itemCount: count,
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
-      itemBuilder: (context, index) => Padding(
+      itemBuilder: (context, _) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
         child: Row(
           children: [
             const AppLoading(width: 50, height: 50, borderRadius: 25),
             const SizedBox(width: 16),
-            Expanded(
+            const Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const AppLoading(width: 150, height: 16),
-                  const SizedBox(height: 8),
-                  const AppLoading(width: double.infinity, height: 12),
+                  AppLoading(width: 150, height: 16),
+                  SizedBox(height: 8),
+                  AppLoading(width: double.infinity, height: 12),
                 ],
               ),
             ),
@@ -75,10 +75,13 @@ class AppLoading extends StatelessWidget {
 
   static Widget circular({double size = 40, Color? color}) {
     return Center(
-      child: CircularProgressIndicator(
-        color: color ?? AppColors.primary,
-        strokeWidth: 3,
-      ).animate(onPlay: (controller) => controller.repeat()).rotate(duration: 1.seconds),
+      child: SizedBox(
+        width: size, height: size,
+        child: CircularProgressIndicator(
+          color: color ?? AppColors.saffron500,
+          strokeWidth: 2.5,
+        ),
+      ),
     );
   }
 }

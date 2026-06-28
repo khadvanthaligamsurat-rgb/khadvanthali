@@ -1,18 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_animate/flutter_animate.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/group_provider.dart';
 import '../../services/group_service.dart';
 import '../../config/app_colors.dart';
-import '../../widgets/custom/app_card.dart';
-import '../../widgets/custom/app_loading.dart';
+import '../../config/app_spacing.dart';
+import '../../config/app_text_styles.dart';
+import '../../widgets/aangan/aangan.dart';
 import 'group_chat_screen.dart';
 import 'create_group_screen.dart';
 
 class GroupsListScreen extends StatefulWidget {
-  const GroupsListScreen({super.key});
+  const GroupsListScreen({super.key, this.embedded = false});
+
+  final bool embedded;
 
   @override
   State<GroupsListScreen> createState() => _GroupsListScreenState();
@@ -20,19 +23,29 @@ class GroupsListScreen extends StatefulWidget {
 
 class _GroupsListScreenState extends State<GroupsListScreen> {
   final _groupService = GroupService();
+  final _searchController = TextEditingController();
+  String _query = '';
 
   @override
   void initState() {
     super.initState();
+    _searchController.addListener(() {
+      setState(() => _query = _searchController.text.toLowerCase());
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _loadGroups();
     });
   }
 
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
   Future<void> _loadGroups() async {
     final authProvider = context.read<AuthProvider>();
     final groupProvider = context.read<GroupProvider>();
-
     try {
       final groups = await _groupService.getUserAccessibleGroups(
         authProvider.currentUser!.id,
@@ -48,237 +61,248 @@ class _GroupsListScreenState extends State<GroupsListScreen> {
     final user = context.watch<AuthProvider>().currentUser!;
 
     return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(
-        title: Text(
-          'Community groups',
-          style: GoogleFonts.outfit(
-            fontWeight: FontWeight.bold,
-            color: AppColors.textPrimary,
-          ),
-        ),
-        backgroundColor: Colors.white,
-        elevation: 0,
-        centerTitle: false,
-        actions: [
-          if (user.isAdminOrHigher)
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: IconButton(
-                icon: Container(
-                  padding: const EdgeInsets.all(6),
-                  decoration: BoxDecoration(
-                    color: AppColors.primary.withAlpha(20),
-                    shape: BoxShape.circle,
+      backgroundColor: context.clrParchment,
+      appBar: widget.embedded
+          ? null
+          : AppBar(
+              backgroundColor: context.clrParchment,
+              foregroundColor: context.clrInk,
+              elevation: 0,
+              scrolledUnderElevation: 0,
+              centerTitle: false,
+              automaticallyImplyLeading: false,
+              title: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text('જૂથ', style: AppTextStyles.gujarati(AppColors.saffron600, size: 9).copyWith(fontWeight: FontWeight.w700, letterSpacing: 0.3)),
+                  Text('Groups', style: AppTextStyles.title(context.clrInk).copyWith(fontWeight: FontWeight.w700, fontSize: 17)),
+                ],
+              ),
+              bottom: PreferredSize(
+                preferredSize: Size.fromHeight(1),
+                child: Divider(height: 1, color: context.clrBorder),
+              ),
+              actions: [
+              const GamThemeToggle(),
+                if (user.isAdminOrHigher)
+                  Padding(
+                    padding: const EdgeInsets.only(right: AppSpacing.s4),
+                    child: GamButton(
+                      'New Group',
+                      variant: GamButtonStyle.primary,
+                      size: GamButtonSize.small,
+                      icon: Icons.add_rounded,
+                      onPressed: () async {
+                        await Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                              builder: (_) => const CreateGroupScreen()),
+                        );
+                        _loadGroups();
+                      },
+                    ),
                   ),
-                  child: const Icon(Icons.add_rounded, color: AppColors.primary, size: 24),
-                ),
-                onPressed: () async {
-                  await Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (context) => const CreateGroupScreen()),
-                  );
-                  _loadGroups();
-                },
+              ],
+            ),
+      body: Column(
+        children: [
+          if (widget.embedded)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.s4, AppSpacing.s4, AppSpacing.s4, 0),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text('Community Groups',
+                      style: AppTextStyles.headline(context.clrInk)),
+                  if (user.isAdminOrHigher)
+                    GamButton(
+                      'New',
+                      variant: GamButtonStyle.primary,
+                      size: GamButtonSize.small,
+                      icon: Icons.add_rounded,
+                      onPressed: () async {
+                        await Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                              builder: (_) => const CreateGroupScreen()),
+                        );
+                        _loadGroups();
+                      },
+                    ),
+                ],
               ),
             ),
-        ],
-      ),
-      body: Consumer<GroupProvider>(
-        builder: (context, groupProvider, child) {
-          if (groupProvider.isLoading && groupProvider.userGroups.isEmpty) {
-            return _buildShimmerLoading();
-          }
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+                AppSpacing.s4, AppSpacing.s3, AppSpacing.s4, AppSpacing.s3),
+            child: TextField(
+              controller: _searchController,
+              style: AppTextStyles.bodyLarge(context.clrInk),
+              decoration: InputDecoration(
+                hintText: 'Search groups…',
+                hintStyle: AppTextStyles.bodyMedium(context.clrInk4),
+                prefixIcon: Icon(Icons.search_rounded,
+                    size: 18, color: context.clrInk4),
+                filled: true,
+                fillColor: context.clrPaper,
+                isDense: true,
+                contentPadding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.s4, vertical: 10),
+                border: OutlineInputBorder(
+                  borderRadius: AppRadii.input,
+                  borderSide:
+                      BorderSide(color: context.clrBorder, width: 1),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: AppRadii.input,
+                  borderSide:
+                      BorderSide(color: context.clrBorder, width: 1),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: AppRadii.input,
+                  borderSide: const BorderSide(
+                      color: AppColors.saffron500, width: 1.5),
+                ),
+              ),
+            ),
+          ),
+          Expanded(
+            child: Consumer<GroupProvider>(
+              builder: (context, groupProvider, _) {
+                if (groupProvider.isLoading &&
+                    groupProvider.userGroups.isEmpty) {
+                  return _buildShimmer();
+                }
 
-          if (groupProvider.userGroups.isEmpty) {
-            return _buildEmptyState();
-          }
+                final groups = groupProvider.userGroups
+                    .where((g) =>
+                        _query.isEmpty ||
+                        g.name.toLowerCase().contains(_query) ||
+                        (g.description ?? '').toLowerCase().contains(_query))
+                    .toList();
 
-          return RefreshIndicator(
-            color: AppColors.primary,
-            backgroundColor: Colors.white,
-            onRefresh: _loadGroups,
-            child: ListView.builder(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
-              itemCount: groupProvider.userGroups.length,
-              physics: const BouncingScrollPhysics(),
-              itemBuilder: (context, index) {
-                final group = groupProvider.userGroups[index];
-                return _buildGroupCard(group, index);
+                if (groups.isEmpty) return _buildEmpty();
+
+                return RefreshIndicator(
+                  color: AppColors.primary,
+                  backgroundColor: context.clrPaper,
+                  onRefresh: _loadGroups,
+                  child: ListView.builder(
+                    padding: const EdgeInsets.fromLTRB(AppSpacing.s4, 0,
+                        AppSpacing.s4, AppSpacing.s8),
+                    physics: const BouncingScrollPhysics(),
+                    itemCount: groups.length,
+                    itemBuilder: (context, index) =>
+                        _buildGroupCard(groups[index], index),
+                  ),
+                );
               },
             ),
-          );
-        },
+          ),
+        ],
       ),
     );
   }
 
   Widget _buildGroupCard(dynamic group, int index) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: AppColors.border.withAlpha(30)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withAlpha(5),
-            blurRadius: 15,
-            offset: const Offset(0, 8),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.s3),
+      child: GamCard(
+        surface: GamSurface.cream,
+        elevation: 1,
+        padding: const EdgeInsets.all(AppSpacing.s4),
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => GroupChatScreen(
+              groupId: group.id,
+              groupName: group.name,
+            ),
           ),
-        ],
-      ),
-      child: InkWell(
-        onTap: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (context) => GroupChatScreen(
-                groupId: group.id,
-                groupName: group.name,
+        ),
+        child: Row(
+          children: [
+            Hero(
+              tag: 'group_avatar_${group.id}',
+              child: GamAvatar(
+                name: group.name,
+                imageUrl: group.imageUrl as String?,
+                size: 52,
+                hue: 30,
               ),
             ),
-          );
-        },
-        borderRadius: BorderRadius.circular(24),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            children: [
-              Hero(
-                tag: 'group_avatar_${group.id}',
-                child: Container(
-                  width: 64,
-                  height: 64,
-                  decoration: BoxDecoration(
-                    color: AppColors.primary.withAlpha(15),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: AppColors.primary.withAlpha(20), width: 1.5),
-                    image: group.imageUrl != null 
-                      ? DecorationImage(image: NetworkImage(group.imageUrl!), fit: BoxFit.cover) 
-                      : null,
-                  ),
-                  child: group.imageUrl == null
-                      ? const Icon(Icons.groups_rounded, color: AppColors.primary, size: 32)
-                      : null,
-                ),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Flexible(
-                          child: Text(
-                            group.name,
-                            style: GoogleFonts.outfit(
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                              color: AppColors.textPrimary,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
+            const SizedBox(width: AppSpacing.s3),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          group.name,
+                          style: AppTextStyles.title(context.clrInk),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
-                        if (group.isDefault) ...[
-                          const SizedBox(width: 8),
-                          _buildBadge('DEFAULT', AppColors.primary),
-                        ],
-                      ],
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      group.description ?? 'Tap to join conversation',
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 13,
-                        color: AppColors.textSecondary,
-                        height: 1.2,
                       ),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
-                ),
+                      if (group.isDefault) ...[
+                        const SizedBox(width: AppSpacing.s2),
+                        const GamChip('DEFAULT',
+                            tone: GamChipTone.saffron, compact: true),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    group.description ?? 'Tap to join conversation',
+                    style: AppTextStyles.bodySmall(context.clrInk4),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
               ),
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: AppColors.background,
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  Icons.arrow_forward_ios_rounded,
-                  size: 14,
-                  color: AppColors.primary.withAlpha(150),
-                ),
-              ),
-            ],
-          ),
+            ),
+            const SizedBox(width: AppSpacing.s2),
+            Icon(Icons.chevron_right_rounded,
+                size: 18, color: context.clrInk4),
+          ],
         ),
       ),
-    ).animate().fadeIn(delay: (index * 80).ms).slideX(begin: 0.1, end: 0, curve: Curves.easeOutQuart);
+    )
+        .animate()
+        .fadeIn(delay: (index * 60).ms)
+        .slideX(begin: 0.08, end: 0, curve: Curves.easeOutQuart);
   }
 
-  Widget _buildBadge(String label, Color color) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: color.withAlpha(25),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: color.withAlpha(40), width: 0.5),
-      ),
-      child: Text(
-        label,
-        style: GoogleFonts.outfit(
-          fontSize: 10,
-          fontWeight: FontWeight.bold,
-          color: color,
-          letterSpacing: 0.5,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildEmptyState() {
+  Widget _buildEmpty() {
     return Center(
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 40),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s10),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Container(
-              padding: const EdgeInsets.all(32),
-              decoration: BoxDecoration(
-                color: AppColors.primary.withAlpha(15),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                Icons.group_off_rounded,
-                size: 64,
-                color: AppColors.primary.withAlpha(80),
-              ),
-            ).animate().scale(duration: 600.ms, curve: Curves.elasticOut),
-            const SizedBox(height: 32),
+            SvgPicture.asset(
+              'assets/svg/empty_rangoli.svg',
+              width: 96,
+              height: 96,
+              colorFilter: const ColorFilter.mode(
+                  AppColors.saffron200, BlendMode.srcIn),
+            ).animate().scale(
+                duration: 600.ms, curve: Curves.elasticOut),
+            const SizedBox(height: AppSpacing.s6),
             Text(
               'No communities yet',
-              style: GoogleFonts.outfit(
-                fontSize: 22,
-                fontWeight: FontWeight.bold,
-                color: AppColors.textPrimary,
-              ),
-            ),
-            const SizedBox(height: 12),
-            Text(
-              'Communities you are part of will appear here. Start by exploring or getting invited!',
+              style: AppTextStyles.headline(context.clrInk),
               textAlign: TextAlign.center,
-              style: GoogleFonts.plusJakartaSans(
-                color: AppColors.textSecondary,
-                fontSize: 15,
-                height: 1.5,
-              ),
+            ),
+            const SizedBox(height: AppSpacing.s3),
+            Text(
+              'Communities you are part of will appear here.',
+              textAlign: TextAlign.center,
+              style: AppTextStyles.bodyMedium(context.clrInk3),
             ),
           ],
         ),
@@ -286,27 +310,45 @@ class _GroupsListScreenState extends State<GroupsListScreen> {
     ).animate().fadeIn();
   }
 
-  Widget _buildShimmerLoading() {
+  Widget _buildShimmer() {
     return ListView.builder(
-      padding: const EdgeInsets.all(20),
-      itemCount: 6,
-      itemBuilder: (context, index) => Container(
-        margin: const EdgeInsets.only(bottom: 20),
-        child: Row(
-          children: [
-            AppLoading(width: 64, height: 64, borderRadius: 20),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  AppLoading(width: 160, height: 18, borderRadius: 4),
-                  const SizedBox(height: 10),
-                  AppLoading(width: 100, height: 14, borderRadius: 4),
-                ],
+      padding: const EdgeInsets.all(AppSpacing.s4),
+      itemCount: 5,
+      itemBuilder: (context, index) => Padding(
+        padding: const EdgeInsets.only(bottom: AppSpacing.s3),
+        child: GamCard(
+          surface: GamSurface.cream,
+          elevation: 1,
+          padding: const EdgeInsets.all(AppSpacing.s4),
+          child: Row(
+            children: [
+              Container(
+                width: 52,
+                height: 52,
+                decoration: BoxDecoration(
+                  color: context.clrSand100,
+                  shape: BoxShape.circle,
+                ),
               ),
-            ),
-          ],
+              const SizedBox(width: AppSpacing.s3),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                        width: 140,
+                        height: 14,
+                        color: context.clrSand100),
+                    const SizedBox(height: 8),
+                    Container(
+                        width: 100,
+                        height: 10,
+                        color: context.clrSand100),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

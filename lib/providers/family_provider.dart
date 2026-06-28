@@ -91,6 +91,9 @@ class FamilyProvider with ChangeNotifier {
       if (existingFamily != null) {
         // Update existing family
         await _familyService.updateFamily(existingFamily.id, familyData);
+        // Ensure user is marked as family head (in case they were partially registered)
+        await _familyService.markUserAsFamilyHead(familyData['user_id'] as String);
+        
         _currentFamily = await _familyService.getFamilyByUserId(
           familyData['user_id'] as String,
         );
@@ -129,10 +132,7 @@ class FamilyProvider with ChangeNotifier {
 
     try {
       final newMember = await _familyService.addFamilyMember(memberData);
-
-      // Add to local list
       _familyMembers.add(newMember);
-
       _isLoading = false;
       notifyListeners();
       return true;
@@ -141,6 +141,26 @@ class FamilyProvider with ChangeNotifier {
       _isLoading = false;
       notifyListeners();
       return false;
+    }
+  }
+
+  /// Add family member and return the created model (needed for couple linking)
+  Future<FamilyMemberModel?> addFamilyMemberAndReturn(Map<String, dynamic> memberData) async {
+    _isLoading = true;
+    _error = null;
+    notifyListeners();
+
+    try {
+      final newMember = await _familyService.addFamilyMember(memberData);
+      _familyMembers.add(newMember);
+      _isLoading = false;
+      notifyListeners();
+      return newMember;
+    } catch (e) {
+      _error = e.toString();
+      _isLoading = false;
+      notifyListeners();
+      return null;
     }
   }
 
@@ -259,6 +279,41 @@ class FamilyProvider with ChangeNotifier {
     } catch (e) {
       return false;
     }
+  }
+
+  /// Link two members as a couple (assigns shared couple_id to both)
+  Future<bool> linkCouple(String member1Id, String member2Id) async {
+    try {
+      await _familyService.linkCouple(member1Id, member2Id);
+      if (_currentFamily != null) {
+        await loadFamilyMembers(_currentFamily!.userId);
+      }
+      return true;
+    } catch (e) {
+      _error = e.toString();
+      notifyListeners();
+      return false;
+    }
+  }
+
+  /// Unlink a member from their partner (clears couple_id + sets both to unmarried)
+  Future<bool> unlinkCouple(String memberId) async {
+    try {
+      await _familyService.unlinkCouple(memberId);
+      if (_currentFamily != null) {
+        await loadFamilyMembers(_currentFamily!.userId);
+      }
+      return true;
+    } catch (e) {
+      _error = e.toString();
+      notifyListeners();
+      return false;
+    }
+  }
+
+  /// Get the partner of a member (other member with same couple_id)
+  Future<FamilyMemberModel?> getPartner(String memberId) async {
+    return _familyService.getPartner(memberId);
   }
 
   /// Clear family data

@@ -12,10 +12,10 @@ class AuthService {
   // Web: Uses clientId from AppConstants
   // iOS: Will use iosClientId (to be added after obtaining from Firebase Console)
   // Android: Uses configuration from google-services.json automatically
+  // clientId is for web only; on iOS/Android the client ID comes from
+  // GoogleService-Info.plist / google-services.json automatically.
   final GoogleSignIn _googleSignIn = GoogleSignIn(
     clientId: kIsWeb ? AppConstants.googleClientId : null,
-    // TODO: Add iosClientId after obtaining from Firebase Console
-    // iosClientId: 'YOUR_IOS_CLIENT_ID.apps.googleusercontent.com',
   );
 
   /// Sign in with Google

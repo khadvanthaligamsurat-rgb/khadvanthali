@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import '../../config/app_colors.dart';
+import '../../config/app_spacing.dart';
+import '../../config/app_text_styles.dart';
 
+/// Legacy button — kept for backward-compat. New code should use GamButton.
 class AppButton extends StatefulWidget {
   final String text;
   final VoidCallback? onPressed;
@@ -29,9 +31,10 @@ class AppButton extends StatefulWidget {
   State<AppButton> createState() => _AppButtonState();
 }
 
-class _AppButtonState extends State<AppButton> with SingleTickerProviderStateMixin {
+class _AppButtonState extends State<AppButton>
+    with SingleTickerProviderStateMixin {
   late AnimationController _controller;
-  late Animation<double> _scaleAnimation;
+  late Animation<double> _scaleAnim;
 
   @override
   void initState() {
@@ -40,9 +43,10 @@ class _AppButtonState extends State<AppButton> with SingleTickerProviderStateMix
       vsync: this,
       duration: const Duration(milliseconds: 100),
     );
-    _scaleAnimation = Tween<double>(begin: 1.0, end: 0.96).animate(
-      CurvedAnimation(parent: _controller, curve: Curves.easeInOut),
-    );
+    _scaleAnim = Tween<double>(
+      begin: 1.0,
+      end: 0.97,
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeInOut));
   }
 
   @override
@@ -51,57 +55,54 @@ class _AppButtonState extends State<AppButton> with SingleTickerProviderStateMix
     super.dispose();
   }
 
-  void _onTapDown(TapDownDetails details) {
+  void _onTapDown(TapDownDetails _) {
     if (widget.onPressed != null && !widget.isLoading) {
       _controller.forward();
       HapticFeedback.lightImpact();
     }
   }
 
-  void _onTapUp(TapUpDetails details) {
-    if (widget.onPressed != null && !widget.isLoading) {
-      _controller.reverse();
-    }
+  void _onTapUp(TapUpDetails _) {
+    _controller.reverse();
   }
 
   void _onTapCancel() {
-    if (widget.onPressed != null && !widget.isLoading) {
-      _controller.reverse();
-    }
+    _controller.reverse();
   }
 
   @override
   Widget build(BuildContext context) {
-    final bgColor = widget.backgroundColor ?? 
-        (widget.isSecondary ? AppColors.secondary : AppColors.primary);
-    final txtColor = widget.textColor ?? 
-        (widget.isSecondary ? AppColors.primary : AppColors.textOnPrimary);
+    final isDisabled = widget.onPressed == null;
+    final bgColor =
+        widget.backgroundColor ??
+        (widget.isSecondary ? context.clrSand50 : AppColors.saffron500);
+    final txtColor =
+        widget.textColor ??
+        (widget.isSecondary ? context.clrInk : Colors.white);
 
-    Widget buttonContent = Row(
+    final content = Row(
       mainAxisSize: MainAxisSize.min,
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         if (widget.isLoading)
-          SizedBox(
-            height: 20,
-            width: 20,
-            child: CircularProgressIndicator(
-              strokeWidth: 2,
-              valueColor: AlwaysStoppedAnimation<Color>(txtColor),
+          Center(
+            child: SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                valueColor: AlwaysStoppedAnimation<Color>(txtColor),
+              ),
             ),
           )
         else ...[
           if (widget.icon != null) ...[
-            Icon(widget.icon, size: 20, color: txtColor),
+            Icon(widget.icon, size: 18, color: txtColor),
             const SizedBox(width: 8),
           ],
           Text(
             widget.text,
-            style: TextStyle(
-              color: txtColor,
-              fontSize: 16,
-              fontWeight: FontWeight.bold,
-            ),
+            style: AppTextStyles.labelLarge(txtColor).copyWith(fontSize: 14),
           ),
         ],
       ],
@@ -111,27 +112,31 @@ class _AppButtonState extends State<AppButton> with SingleTickerProviderStateMix
       onTapDown: _onTapDown,
       onTapUp: _onTapUp,
       onTapCancel: _onTapCancel,
-      onTap: widget.isLoading ? null : widget.onPressed,
+      onTap: (widget.isLoading || isDisabled) ? null : widget.onPressed,
       child: ScaleTransition(
-        scale: _scaleAnimation,
+        scale: _scaleAnim,
         child: Container(
           width: widget.isFullWidth ? double.infinity : null,
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
           decoration: BoxDecoration(
-            color: widget.onPressed == null ? bgColor.withAlpha(127) : bgColor,
-            borderRadius: BorderRadius.circular(18),
-            boxShadow: [
-              if (widget.onPressed != null && !widget.isSecondary)
-                BoxShadow(
-                  color: AppColors.primary.withAlpha(51),
-                  blurRadius: 15,
-                  offset: const Offset(0, 8),
-                ),
-            ],
+            color: isDisabled ? bgColor.withValues(alpha: 0.5) : bgColor,
+            borderRadius: AppRadii.button,
+            border: widget.isSecondary
+                ? Border.all(color: context.clrBorderStrong)
+                : null,
+            boxShadow: (!isDisabled && !widget.isSecondary)
+                ? [
+                    BoxShadow(
+                      color: AppColors.saffron500.withValues(alpha: 0.25),
+                      blurRadius: 12,
+                      offset: const Offset(0, 4),
+                    ),
+                  ]
+                : null,
           ),
-          child: buttonContent,
+          child: content,
         ),
       ),
-    ).animate().fadeIn(duration: 400.ms).scale(begin: const Offset(0.9, 0.9));
+    );
   }
 }

@@ -1,17 +1,23 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_animate/flutter_animate.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/family_provider.dart';
+import '../../models/family_member_model.dart';
+import '../../models/family_model.dart';
 import '../../config/app_colors.dart';
-import '../../widgets/custom/app_card.dart';
-import '../../widgets/custom/app_button.dart';
-import '../../widgets/custom/app_loading.dart';
+import '../../config/app_spacing.dart';
+import '../../config/app_text_styles.dart';
+import '../../utils/responsive.dart';
+import '../../widgets/aangan/aangan.dart';
 import 'add_family_member_screen.dart';
+import 'family_head_form_screen.dart';
 
 class FamilyManagementScreen extends StatefulWidget {
-  const FamilyManagementScreen({super.key});
+  const FamilyManagementScreen({super.key, this.embedded = false});
+
+  final bool embedded;
 
   @override
   State<FamilyManagementScreen> createState() => _FamilyManagementScreenState();
@@ -28,65 +34,89 @@ class _FamilyManagementScreenState extends State<FamilyManagementScreen> {
     final authProvider = context.read<AuthProvider>();
     final familyProvider = context.read<FamilyProvider>();
     final user = authProvider.currentUser;
-    if (user == null) {
-      debugPrint('No current user found, cannot load family data');
-      return;
-    }
+    if (user == null) return;
 
     try {
-      await familyProvider.loadFamilyByUserId(user.id);
+      final familyHeadId = (user.isFamilyHead == true) ? user.id : (user.familyHeadId ?? user.id);
+      await familyProvider.loadFamilyByUserId(familyHeadId);
       if (familyProvider.currentFamily != null) {
-        await familyProvider.loadFamilyMembers(
-          familyProvider.currentFamily!.userId,
-        );
+        await familyProvider.loadFamilyMembers(familyProvider.currentFamily!.userId);
       }
     } catch (e) {
-      debugPrint('Error loading family data: $e');
-      if (mounted) {
-        _showError('Failed to load family portal: ${e.toString()}');
-      }
+      if (mounted) _showError('Failed to load family data: $e');
     }
   }
 
-  Future<void> _deleteMember(String memberId) async {
+  Future<void> _deleteMember(FamilyMemberModel member) async {
     final familyProvider = context.read<FamilyProvider>();
+
+    final hasCouple = member.coupleId != null;
+    FamilyMemberModel? partner;
+    if (hasCouple) {
+      partner = await familyProvider.getPartner(member.id);
+    }
+
+    if (!mounted) return;
 
     final confirm = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: Colors.white,
-        surfaceTintColor: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-        title: Text(
-          'Remove member',
-          style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 22),
-        ),
-        content: Text(
-          'Are you sure you want to remove this family member from your profile? This action is permanent.',
-          style: GoogleFonts.plusJakartaSans(fontSize: 14, color: AppColors.textSecondary, height: 1.5),
+        backgroundColor: context.clrPaper,
+        surfaceTintColor: context.clrPaper,
+        shape: RoundedRectangleBorder(borderRadius: AppRadii.cardLarge),
+        title: Text('Remove Member', style: AppTextStyles.headline(context.clrInk)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Are you sure you want to remove ${member.fullName} from your family?',
+              style: AppTextStyles.bodyMedium(context.clrInk3),
+            ),
+            if (hasCouple && partner != null) ...[
+              const SizedBox(height: AppSpacing.s3),
+              Container(
+                padding: const EdgeInsets.all(AppSpacing.s3),
+                decoration: BoxDecoration(
+                  color: AppColors.haldiSoft,
+                  borderRadius: AppRadii.card,
+                  border: Border.all(color: AppColors.haldi.withValues(alpha: 0.4)),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.favorite_border_rounded, color: AppColors.haldi, size: 16),
+                    const SizedBox(width: AppSpacing.s2),
+                    Expanded(
+                      child: Text(
+                        'This will also unlink their spouse ${partner.fullName} and set their status to unmarried.',
+                        style: AppTextStyles.bodySmall(context.clrInk2),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ],
         ),
         actions: [
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            padding: const EdgeInsets.fromLTRB(AppSpacing.s4, 0, AppSpacing.s4, AppSpacing.s3),
             child: Row(
               children: [
                 Expanded(
-                  child: TextButton(
+                  child: GamButton(
+                    'Cancel',
+                    variant: GamButtonStyle.secondary,
+                    fullWidth: true,
                     onPressed: () => Navigator.pop(context, false),
-                    child: Text(
-                      'Cancel',
-                      style: GoogleFonts.plusJakartaSans(
-                        color: AppColors.textSecondary,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
                   ),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: AppSpacing.s3),
                 Expanded(
-                  child: AppButton(
-                    text: 'Remove',
-                    backgroundColor: AppColors.error,
+                  child: GamButton(
+                    'Remove',
+                    variant: GamButtonStyle.destructive,
+                    fullWidth: true,
                     onPressed: () => Navigator.pop(context, true),
                   ),
                 ),
@@ -99,83 +129,107 @@ class _FamilyManagementScreenState extends State<FamilyManagementScreen> {
 
     if (confirm != true) return;
 
-    final success = await familyProvider.deleteFamilyMember(memberId);
+    if (hasCouple) {
+      await familyProvider.unlinkCouple(member.id);
+    }
+
+    final success = await familyProvider.deleteFamilyMember(member.id);
     if (!mounted) return;
 
     if (success) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text('Family member removed successfully'),
-          backgroundColor: AppColors.success,
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        ),
-      );
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text('Family member removed', style: AppTextStyles.bodyMedium(Colors.white)),
+        backgroundColor: AppColors.mehndi,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: AppRadii.card),
+      ));
     } else {
-      _showError('Action failed: ${familyProvider.error}');
+      _showError('Failed: ${familyProvider.error}');
     }
   }
 
   void _showError(String msg) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(msg),
-        backgroundColor: AppColors.error,
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      ),
-    );
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(msg, style: AppTextStyles.bodyMedium(Colors.white)),
+      backgroundColor: AppColors.error,
+      behavior: SnackBarBehavior.floating,
+      shape: RoundedRectangleBorder(borderRadius: AppRadii.card),
+    ));
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: context.clrParchment,
       appBar: AppBar(
-        title: Text(
-          'Family hub',
-          style: GoogleFonts.outfit(fontWeight: FontWeight.bold),
-        ),
-        backgroundColor: Colors.white,
+        backgroundColor: context.clrParchment,
+        foregroundColor: context.clrInk,
         elevation: 0,
+        scrolledUnderElevation: 0,
         centerTitle: false,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
-          onPressed: () => Navigator.pop(context),
+        automaticallyImplyLeading: !widget.embedded,
+        leading: widget.embedded
+            ? null
+            : IconButton(
+                icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
+                color: AppColors.saffron500,
+                onPressed: () => Navigator.pop(context),
+              ),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text('પરિવાર', style: AppTextStyles.gujarati(AppColors.saffron600, size: 9).copyWith(fontWeight: FontWeight.w700, letterSpacing: 0.3)),
+            Text('My Family', style: AppTextStyles.title(context.clrInk).copyWith(fontWeight: FontWeight.w700, fontSize: 17)),
+          ],
         ),
-      ),
+        bottom: PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1, color: context.clrBorder),
+        ),
+      
+        actions: [const GamThemeToggle()],),
       body: Consumer<FamilyProvider>(
-        builder: (context, familyProvider, child) {
-          if (familyProvider.isLoading && familyProvider.currentFamily == null) {
-            return Center(child: AppLoading.circular());
-          }
-
-          if (familyProvider.currentFamily == null) {
-            return _buildEmptyState(
-              'Your family profile is not configured yet. Start by setting up your family details.',
+        builder: (context, fp, _) {
+          if (fp.isLoading && fp.currentFamily == null) {
+            return const Center(
+              child: CircularProgressIndicator(color: AppColors.saffron500),
             );
           }
 
-          final family = familyProvider.currentFamily!;
-          final members = familyProvider.familyMembers;
+          if (fp.currentFamily == null) {
+            return _buildEmptyState('Your family profile is not set up yet.');
+          }
+
+          final family = fp.currentFamily!;
+          final members = fp.familyMembers;
+          final hPad = Responsive.horizontalPadding(context);
 
           return RefreshIndicator(
-            color: AppColors.primary,
-            backgroundColor: Colors.white,
+            color: AppColors.saffron500,
+            backgroundColor: context.clrPaper,
             onRefresh: _loadData,
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 40),
+              padding: EdgeInsets.fromLTRB(hPad, AppSpacing.s4, hPad, AppSpacing.s10),
               physics: const BouncingScrollPhysics(),
               children: [
-                _buildFamilyHeadCard(family),
-                const SizedBox(height: 32),
-                _buildSectionHeader(family, members.length),
-                const SizedBox(height: 20),
-                if (members.isEmpty)
-                  _buildEmptyMembersPlaceholder()
-                else
-                  ...members.asMap().entries.map((entry) => _buildMemberCard(family, entry.value, entry.key)),
-                const SizedBox(height: 20),
+                ContentConstraint(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _buildHeadCard(family),
+                      const SizedBox(height: AppSpacing.s6),
+                      _buildSectionHeader(family, members.length),
+                      const SizedBox(height: AppSpacing.s4),
+                      if (members.isEmpty)
+                        _buildEmptyMembers()
+                      else
+                        ...members.asMap().entries
+                            .map((e) => _buildMemberCard(family, e.value, e.key)),
+                      const SizedBox(height: AppSpacing.s5),
+                    ],
+                  ),
+                ),
               ],
             ),
           );
@@ -184,25 +238,11 @@ class _FamilyManagementScreenState extends State<FamilyManagementScreen> {
     );
   }
 
-  Widget _buildFamilyHeadCard(dynamic family) {
-    return Container(
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        color: AppColors.primary,
-        borderRadius: BorderRadius.circular(32),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.primary.withAlpha(80),
-            blurRadius: 20,
-            offset: const Offset(0, 10),
-          ),
-        ],
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [AppColors.primary, Color(0xFF1AA7AD)],
-        ),
-      ),
+  Widget _buildHeadCard(FamilyModel family) {
+    return GamCard(
+      surface: GamSurface.ink,
+      padding: const EdgeInsets.all(AppSpacing.s5),
+      borderless: true,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -210,135 +250,111 @@ class _FamilyManagementScreenState extends State<FamilyManagementScreen> {
             children: [
               Container(
                 padding: const EdgeInsets.all(3),
-                decoration: const BoxDecoration(
-                  color: Colors.white30,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.15),
                   shape: BoxShape.circle,
                 ),
-                child: CircleAvatar(
-                  radius: 38,
-                  backgroundColor: Colors.white,
-                  backgroundImage: family.profileImageUrl != null
-                      ? NetworkImage(family.profileImageUrl!)
-                      : null,
-                  child: family.profileImageUrl == null
-                      ? const Icon(Icons.face_retouching_natural_rounded, size: 38, color: AppColors.primary)
-                      : null,
+                child: GamAvatar(
+                  name: family.fullName,
+                  imageUrl: family.profileImageUrl,
+                  size: 56,
+                  hue: 30,
                 ),
               ),
-              const SizedBox(width: 20),
+              const SizedBox(width: AppSpacing.s5),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      family.fullName,
-                      style: GoogleFonts.outfit(
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white,
-                        letterSpacing: -0.5,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withAlpha(40),
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: Colors.white30, width: 0.5),
-                      ),
-                      child: Text(
-                        'GUARDIAN / HEAD',
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w800,
-                          color: Colors.white,
-                          letterSpacing: 0.8,
-                        ),
-                      ),
+                    Text(family.fullName,
+                        style: AppTextStyles.headline(context.clrCream)),
+                    const SizedBox(height: AppSpacing.s1),
+                    GamChip(
+                      'Family Head',
+                      tone: GamChipTone.saffron,
+                      compact: true,
                     ),
                   ],
                 ),
               ),
+              GestureDetector(
+                onTap: () async {
+                  await Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                        builder: (_) => FamilyHeadFormScreen(editFamily: family)),
+                  );
+                  _loadData();
+                },
+                child: Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.15),
+                    borderRadius: AppRadii.card,
+                    border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.2)),
+                  ),
+                  child: const Icon(Icons.edit_rounded,
+                      color: Colors.white, size: 18),
+                ),
+              ),
             ],
           ),
-          const SizedBox(height: 24),
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: Colors.white.withAlpha(20),
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Column(
-              children: [
-                _buildHeaderInfoRow(Icons.phone_iphone_rounded, family.mobileNumber),
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 12),
-                  child: Divider(color: Colors.white12, height: 1),
-                ),
-                _buildHeaderInfoRow(Icons.location_on_rounded, family.address),
-              ],
-            ),
+          const SizedBox(height: AppSpacing.s4),
+          GamDottedDivider(
+            color: Colors.white.withValues(alpha: 0.2),
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.s2),
           ),
+          const SizedBox(height: AppSpacing.s2),
+          _infoRow(Icons.phone_iphone_rounded, family.mobileNumber),
+          const SizedBox(height: AppSpacing.s2),
+          _infoRow(Icons.location_on_rounded, [
+            if (family.villageText?.isNotEmpty == true) family.villageText!,
+            if (family.addressLine1?.isNotEmpty == true) family.addressLine1!,
+            if (family.city.isNotEmpty) family.city,
+            if (family.state.isNotEmpty) family.state,
+          ].join(', ')),
         ],
       ),
-    ).animate().fadeIn(duration: 600.ms).slideY(begin: 0.1, end: 0);
+    ).animate().fadeIn(duration: 600.ms).slideY(begin: 0.06, end: 0);
   }
 
-  Widget _buildHeaderInfoRow(IconData icon, String value) {
-    return Row(
-      children: [
-        Icon(icon, size: 16, color: Colors.white70),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Text(
-            value,
-            style: GoogleFonts.plusJakartaSans(
-              fontSize: 13,
-              color: Colors.white.withAlpha(230),
-            ),
+  Widget _infoRow(IconData icon, String value) => Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 14, color: context.clrSand100),
+          const SizedBox(width: AppSpacing.s3),
+          Expanded(
+            child: Text(value,
+                style: AppTextStyles.bodySmall(context.clrSand100)),
           ),
-        ),
-      ],
-    );
-  }
+        ],
+      );
 
-  Widget _buildSectionHeader(dynamic family, int count) {
+  Widget _buildSectionHeader(FamilyModel family, int count) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              'Family Members',
-              style: GoogleFonts.outfit(
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-                color: AppColors.textPrimary,
-              ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              '$count managed profiles',
-              style: GoogleFonts.plusJakartaSans(
-                fontSize: 12,
-                color: AppColors.textSecondary,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
+            Text('Family Members',
+                style: AppTextStyles.title(context.clrInk)),
+            Text('$count member${count == 1 ? '' : 's'}',
+                style: AppTextStyles.bodySmall(context.clrInk4)),
           ],
         ),
-        AppButton(
-          text: 'Add new',
+        GamButton(
+          'Add Member',
           icon: Icons.add_rounded,
-          isFullWidth: false,
+          size: GamButtonSize.small,
           onPressed: () async {
             await Navigator.push(
               context,
               MaterialPageRoute(
-                builder: (context) => AddFamilyMemberScreen(familyHeadId: family.userId),
-              ),
+                  builder: (_) =>
+                      AddFamilyMemberScreen(familyHeadId: family.userId)),
             );
             _loadData();
           },
@@ -347,151 +363,133 @@ class _FamilyManagementScreenState extends State<FamilyManagementScreen> {
     ).animate().fadeIn(delay: 200.ms);
   }
 
-  Widget _buildMemberCard(dynamic family, dynamic member, int index) {
-    final bool isSelf = member.relationship == 'Self';
-    return Container(
-      margin: const EdgeInsets.only(bottom: 16),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: AppColors.border.withAlpha(40)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withAlpha(5),
-            blurRadius: 15,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 52,
-            height: 52,
-            decoration: BoxDecoration(
-              color: isSelf ? AppColors.primary.withAlpha(15) : AppColors.background,
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Icon(
-              isSelf ? Icons.verified_user_rounded : Icons.person_rounded,
-              color: isSelf ? AppColors.primary : AppColors.textMuted,
-              size: 26,
-            ),
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  member.fullName,
-                  style: GoogleFonts.outfit(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 16,
-                    color: AppColors.textPrimary,
+  Widget _buildMemberCard(
+      FamilyModel family, FamilyMemberModel member, int index) {
+    final isSelf = member.relationship == 'Self';
+    final isMarried = member.coupleId != null;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.s3),
+      child: GamCard(
+        surface: GamSurface.cream,
+        elevation: 1,
+        padding: AppSpacing.listRowPadding,
+        onTap: isSelf
+            ? null
+            : () async {
+                await Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => AddFamilyMemberScreen(
+                      familyHeadId: family.userId,
+                      memberToEdit: member.toJson(),
+                    ),
                   ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  member.relationship,
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 13,
-                    color: AppColors.textSecondary,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ],
+                );
+                _loadData();
+              },
+        child: Row(
+          children: [
+            GamAvatar(
+              name: member.fullName,
+              imageUrl: member.profileImageUrl,
+              size: 44,
+              hue: isSelf ? 30 : 200,
             ),
-          ),
-          if (!isSelf)
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                _buildActionButton(
-                  icon: Icons.edit_rounded,
-                  color: AppColors.primary,
-                  onPressed: () async {
-                    await Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) => AddFamilyMemberScreen(
-                          familyHeadId: family.userId,
-                          memberToEdit: member.toJson(),
-                        ),
+            const SizedBox(width: AppSpacing.s3),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(member.fullName,
+                      style: AppTextStyles.title(context.clrInk)),
+                  const SizedBox(height: 2),
+                  Text(member.relationship,
+                      style: AppTextStyles.bodySmall(context.clrInk3)),
+                  if (isMarried)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: GamChip(
+                        'Coupled',
+                        tone: GamChipTone.sindoor,
+                        icon: Icons.favorite_rounded,
+                        compact: true,
                       ),
-                    );
-                    _loadData();
-                  },
-                ),
-                const SizedBox(width: 8),
-                _buildActionButton(
-                  icon: Icons.delete_outline_rounded,
-                  color: AppColors.error,
-                  onPressed: () => _deleteMember(member.id),
-                ),
-              ],
-            )
-          else
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-              decoration: BoxDecoration(
-                color: AppColors.primary.withAlpha(20),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Text(
-                'YOURSELF',
-                style: GoogleFonts.outfit(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w900,
-                  color: AppColors.primary,
-                  letterSpacing: 0.5,
-                ),
+                    ),
+                ],
               ),
             ),
-        ],
+            if (isSelf)
+              GamChip('You', tone: GamChipTone.saffron, compact: true)
+            else
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _actionBtn(
+                    icon: Icons.edit_rounded,
+                    color: AppColors.saffron500,
+                    onPressed: () async {
+                      await Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => AddFamilyMemberScreen(
+                            familyHeadId: family.userId,
+                            memberToEdit: member.toJson(),
+                          ),
+                        ),
+                      );
+                      _loadData();
+                    },
+                  ),
+                  const SizedBox(width: AppSpacing.s2),
+                  _actionBtn(
+                    icon: Icons.delete_outline_rounded,
+                    color: AppColors.error,
+                    onPressed: () => _deleteMember(member),
+                  ),
+                ],
+              ),
+          ],
+        ),
       ),
-    ).animate().fadeIn(delay: (300 + (index * 80)).ms).slideX(begin: 0.05, end: 0, curve: Curves.easeOutQuart);
+    ).animate().fadeIn(delay: (300 + index * 60).ms).slideX(
+        begin: 0.04, end: 0, curve: Curves.easeOutQuart);
   }
 
-  Widget _buildActionButton({required IconData icon, required Color color, required VoidCallback onPressed}) {
+  Widget _actionBtn(
+      {required IconData icon,
+      required Color color,
+      required VoidCallback onPressed}) {
     return InkWell(
       onTap: onPressed,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: AppRadii.card,
       child: Container(
-        padding: const EdgeInsets.all(10),
+        padding: const EdgeInsets.all(AppSpacing.s2),
         decoration: BoxDecoration(
-          color: color.withAlpha(15),
-          borderRadius: BorderRadius.circular(12),
+          color: color.withValues(alpha: 0.1),
+          borderRadius: AppRadii.card,
         ),
-        child: Icon(icon, size: 18, color: color),
+        child: Icon(icon, size: 17, color: color),
       ),
     );
   }
 
-  Widget _buildEmptyMembersPlaceholder() {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(40),
-      decoration: BoxDecoration(
-        color: AppColors.background,
-        borderRadius: BorderRadius.circular(28),
-        border: Border.all(color: AppColors.border.withAlpha(30), style: BorderStyle.none),
-      ),
+  Widget _buildEmptyMembers() {
+    return GamCard(
+      surface: GamSurface.sand,
+      padding: const EdgeInsets.symmetric(
+          vertical: AppSpacing.s10, horizontal: AppSpacing.s8),
       child: Column(
         children: [
-          Icon(Icons.people_outline_rounded, size: 48, color: AppColors.textMuted.withAlpha(80)),
-          const SizedBox(height: 20),
-          Text(
-            'No members added yet',
-            style: GoogleFonts.outfit(fontWeight: FontWeight.bold, color: AppColors.textMuted, fontSize: 16),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'Keep your family profile updated by adding your family members.',
-            textAlign: TextAlign.center,
-            style: GoogleFonts.plusJakartaSans(fontSize: 13, color: AppColors.textMuted, height: 1.5),
-          ),
+          SvgPicture.asset('assets/svg/empty_rangoli.svg', width: 100),
+          const SizedBox(height: AppSpacing.s5),
+          Text('No members yet',
+              style: AppTextStyles.title(context.clrInk),
+              textAlign: TextAlign.center),
+          const SizedBox(height: AppSpacing.s2),
+          Text('Add family members using the button above.',
+              textAlign: TextAlign.center,
+              style: AppTextStyles.bodySmall(context.clrInk3)),
         ],
       ),
     ).animate().fadeIn(delay: 400.ms);
@@ -500,29 +498,19 @@ class _FamilyManagementScreenState extends State<FamilyManagementScreen> {
   Widget _buildEmptyState(String msg) {
     return Center(
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 40),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s10),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Container(
-              padding: const EdgeInsets.all(32),
-              decoration: BoxDecoration(
-                color: AppColors.primary.withAlpha(12),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(Icons.family_restroom_rounded, size: 64, color: AppColors.primary.withAlpha(150)),
-            ),
-            const SizedBox(height: 32),
-            Text(
-              'Portal unavailable',
-              style: GoogleFonts.outfit(fontSize: 22, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
-            ),
-            const SizedBox(height: 12),
-            Text(
-              msg,
-              textAlign: TextAlign.center,
-              style: GoogleFonts.plusJakartaSans(color: AppColors.textSecondary, fontSize: 15, height: 1.5),
-            ),
+            SvgPicture.asset('assets/svg/empty_rangoli.svg', width: 120),
+            const SizedBox(height: AppSpacing.s8),
+            Text('Family unavailable',
+                style: AppTextStyles.headline(context.clrInk),
+                textAlign: TextAlign.center),
+            const SizedBox(height: AppSpacing.s3),
+            Text(msg,
+                textAlign: TextAlign.center,
+                style: AppTextStyles.bodyMedium(context.clrInk3)),
           ],
         ),
       ),

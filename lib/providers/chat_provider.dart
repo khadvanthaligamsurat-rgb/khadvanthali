@@ -1,10 +1,10 @@
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/message_model.dart';
 import '../services/message_service.dart';
 
 /// Chat and messaging provider with real-time updates
-class ChatProvider with ChangeNotifier {
+class ChatProvider with ChangeNotifier, WidgetsBindingObserver {
   final MessageService _messageService = MessageService();
 
   List<MessageModel> _messages = [];
@@ -16,6 +16,18 @@ class ChatProvider with ChangeNotifier {
 
   // State for replying
   MessageModel? _replyingToModel;
+
+  ChatProvider() {
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  /// Reconnect realtime subscription when app comes back to foreground
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _currentGroupId != null) {
+      subscribeToMessages(_currentGroupId!);
+    }
+  }
 
   List<MessageModel> get messages => _messages;
   String? get currentGroupId => _currentGroupId;
@@ -86,8 +98,27 @@ class ChatProvider with ChangeNotifier {
     required String groupId,
     required String senderId,
     required String messageText,
+    String? senderName,
   }) async {
     _error = null;
+    final tempId = 'temp_${DateTime.now().millisecondsSinceEpoch}';
+    final tempMessage = MessageModel(
+      id: tempId,
+      groupId: groupId,
+      userId: senderId,
+      content: messageText,
+      createdAt: DateTime.now(),
+      type: 'text',
+      replyToMessageId: _replyingToModel?.id,
+      replyToMessage: _replyingToModel,
+      metadata: {'isSending': true},
+      senderName: senderName ?? 'You',
+    );
+
+    // Insert optimistic message
+    _messages.insert(0, tempMessage);
+    notifyListeners();
+
     try {
       await _messageService.sendTextMessage(
         groupId: groupId,
@@ -99,10 +130,21 @@ class ChatProvider with ChangeNotifier {
       // Clear reply state
       setReplyingTo(null);
 
-      // Message will be added via real-time subscription
+      // Remove after 3 seconds if not already removed by real-time subscription
+      Future.delayed(const Duration(seconds: 3), () {
+        if (_messages.any((m) => m.id == tempId)) {
+          _messages.removeWhere((m) => m.id == tempId);
+          notifyListeners();
+        }
+      });
+
       return true;
     } catch (e) {
-      _error = e.toString();
+      _messages.removeWhere((m) => m.id == tempId);
+      final msg = e.toString();
+      _error = msg.contains('permission_denied')
+          ? 'You do not have permission to send messages in this group.'
+          : msg;
       notifyListeners();
       return false;
     }
@@ -116,8 +158,32 @@ class ChatProvider with ChangeNotifier {
     String? caption,
     int? width,
     int? height,
+    String? senderName,
   }) async {
     _error = null;
+    final tempId = 'temp_${DateTime.now().millisecondsSinceEpoch}';
+    final tempMessage = MessageModel(
+      id: tempId,
+      groupId: groupId,
+      userId: senderId,
+      imageUrl: imageUrl,
+      content: caption ?? 'Image',
+      createdAt: DateTime.now(),
+      type: 'image',
+      replyToMessageId: _replyingToModel?.id,
+      replyToMessage: _replyingToModel,
+      metadata: {
+        'isSending': true,
+        if (width != null) 'width': width,
+        if (height != null) 'height': height,
+      },
+      senderName: senderName ?? 'You',
+    );
+
+    // Insert optimistic message
+    _messages.insert(0, tempMessage);
+    notifyListeners();
+
     try {
       final metadata = <String, dynamic>{};
       if (width != null) metadata['width'] = width;
@@ -134,9 +200,21 @@ class ChatProvider with ChangeNotifier {
 
       setReplyingTo(null);
 
+      // Remove after 3 seconds if not already removed by real-time subscription
+      Future.delayed(const Duration(seconds: 3), () {
+        if (_messages.any((m) => m.id == tempId)) {
+          _messages.removeWhere((m) => m.id == tempId);
+          notifyListeners();
+        }
+      });
+
       return true;
     } catch (e) {
-      _error = e.toString();
+      _messages.removeWhere((m) => m.id == tempId);
+      final msg = e.toString();
+      _error = msg.contains('permission_denied')
+          ? 'You do not have permission to send images in this group.'
+          : msg;
       notifyListeners();
       return false;
     }
@@ -150,8 +228,31 @@ class ChatProvider with ChangeNotifier {
     required String type,
     String? content,
     Map<String, dynamic> metadata = const {},
+    String? senderName,
   }) async {
     _error = null;
+    final tempId = 'temp_${DateTime.now().millisecondsSinceEpoch}';
+    final tempMessage = MessageModel(
+      id: tempId,
+      groupId: groupId,
+      userId: senderId,
+      fileUrl: fileUrl,
+      content: content ?? 'Attachment',
+      createdAt: DateTime.now(),
+      type: type,
+      replyToMessageId: _replyingToModel?.id,
+      replyToMessage: _replyingToModel,
+      metadata: {
+        ...metadata,
+        'isSending': true,
+      },
+      senderName: senderName ?? 'You',
+    );
+
+    // Insert optimistic message
+    _messages.insert(0, tempMessage);
+    notifyListeners();
+
     try {
       await _messageService.sendFileMessage(
         groupId: groupId,
@@ -164,9 +265,22 @@ class ChatProvider with ChangeNotifier {
       );
 
       setReplyingTo(null);
+
+      // Remove after 3 seconds if not already removed by real-time subscription
+      Future.delayed(const Duration(seconds: 3), () {
+        if (_messages.any((m) => m.id == tempId)) {
+          _messages.removeWhere((m) => m.id == tempId);
+          notifyListeners();
+        }
+      });
+
       return true;
     } catch (e) {
-      _error = e.toString();
+      _messages.removeWhere((m) => m.id == tempId);
+      final msg = e.toString();
+      _error = msg.contains('permission_denied')
+          ? 'You do not have permission to send this content in this group.'
+          : msg;
       notifyListeners();
       return false;
     }
@@ -233,6 +347,16 @@ class ChatProvider with ChangeNotifier {
         if (index != -1) {
           _messages[index] = message;
         } else {
+          // Remove corresponding temporary optimistic message if present
+          final tempIndex = _messages.indexWhere((m) =>
+              m.id.startsWith('temp_') &&
+              m.userId == message.userId &&
+              (m.content == message.content ||
+                  m.imageUrl == message.imageUrl ||
+                  m.fileUrl == message.fileUrl));
+          if (tempIndex != -1) {
+            _messages.removeAt(tempIndex);
+          }
           _messages.insert(0, message);
         }
         notifyListeners();
@@ -252,7 +376,13 @@ class ChatProvider with ChangeNotifier {
 
   /// Reloads a single message to get updated reactions/status
   Future<void> _reloadMessage(String messageId) async {
-    // Note: Implementation of getMessageById will be added if needed for better reaction syncing.
+    final updated = await _messageService.getMessageById(messageId);
+    if (updated == null) return;
+    final idx = _messages.indexWhere((m) => m.id == messageId);
+    if (idx != -1) {
+      _messages[idx] = updated;
+      notifyListeners();
+    }
   }
 
   /// Unsubscribe from real-time messages
@@ -280,6 +410,7 @@ class ChatProvider with ChangeNotifier {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     unsubscribeFromMessages();
     super.dispose();
   }

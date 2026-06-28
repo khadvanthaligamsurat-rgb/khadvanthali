@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_animate/flutter_animate.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/group_service.dart';
 import '../../services/user_service.dart';
@@ -9,9 +8,10 @@ import '../../models/group_model.dart';
 import '../../models/user_model.dart';
 import '../../models/enums.dart';
 import '../../config/app_colors.dart';
-import '../../widgets/custom/app_button.dart';
-import '../../widgets/custom/app_loading.dart';
-import '../../widgets/custom/app_text_field.dart';
+import '../../config/app_spacing.dart';
+import '../../config/app_text_styles.dart';
+import '../../utils/responsive.dart';
+import '../../widgets/aangan/aangan.dart';
 
 class GroupMembersManagementScreen extends StatefulWidget {
   final GroupModel group;
@@ -39,7 +39,8 @@ class _GroupMembersManagementScreenState
   Future<void> _loadMembers() async {
     setState(() => _isLoading = true);
     try {
-      final members = await _groupService.getGroupMembersWithRoles(widget.group.id);
+      final members =
+          await _groupService.getGroupMembersWithRoles(widget.group.id);
       if (mounted) {
         setState(() {
           _members = members;
@@ -52,84 +53,82 @@ class _GroupMembersManagementScreenState
   }
 
   Future<void> _changeRole(String userId, String currentRole) async {
+    final currentUser = context.read<AuthProvider>().currentUser;
+    if (currentUser == null) return;
     final newRole = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-        title: Text('Reassign Role', style: GoogleFonts.outfit(fontWeight: FontWeight.bold)),
+        backgroundColor: context.clrPaper,
+        surfaceTintColor: context.clrPaper,
+        shape: RoundedRectangleBorder(borderRadius: AppRadii.hero),
+        title: Text('Reassign Role',
+            style: AppTextStyles.headline(context.clrInk)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             _buildRoleOption(context, GroupMemberRole.admin, 'admin'),
+            const GamDottedDivider(),
             _buildRoleOption(context, GroupMemberRole.member, 'member'),
-            _buildRoleOption(context, GroupMemberRole.restricted, 'restricted'),
+            const GamDottedDivider(),
+            _buildRoleOption(
+                context, GroupMemberRole.restricted, 'restricted'),
           ],
         ),
       ),
     );
-
     if (newRole == null || newRole == currentRole) return;
-
     try {
-      final authProvider = context.read<AuthProvider>();
-      final currentUser = authProvider.currentUser;
-      if (currentUser == null) return;
-
       await _groupService.updateMemberRole(
         groupId: widget.group.id,
         userId: userId,
         role: newRole,
         assignedBy: currentUser.id,
       );
-
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text('Member role successfully reassigned'),
-          backgroundColor: AppColors.success,
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        ),
-      );
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: const Text('Member role successfully reassigned'),
+        backgroundColor: AppColors.mehndi,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: AppRadii.card),
+      ));
       _loadMembers();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Reassignment failed: $e'), backgroundColor: AppColors.error),
-      );
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text('Reassignment failed: $e'),
+        backgroundColor: AppColors.error,
+      ));
     }
   }
 
-  Widget _buildRoleOption(BuildContext context, GroupMemberRole role, String value) {
+  Widget _buildRoleOption(
+      BuildContext context, GroupMemberRole role, String value) {
     return InkWell(
       onTap: () => Navigator.pop(context, value),
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: AppRadii.card,
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+        padding: const EdgeInsets.symmetric(
+            vertical: AppSpacing.s3, horizontal: AppSpacing.s2),
         child: Row(
           children: [
             Container(
-              padding: const EdgeInsets.all(10),
+              padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: AppColors.primary.withAlpha(20),
+                color: AppColors.saffron50,
                 shape: BoxShape.circle,
               ),
-              child: const Icon(Icons.shield_rounded, color: AppColors.primary, size: 20),
+              child: const Icon(Icons.shield_rounded,
+                  color: AppColors.primary, size: 18),
             ),
-            const SizedBox(width: 16),
+            const SizedBox(width: AppSpacing.s4),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    role.displayName,
-                    style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 16),
-                  ),
-                  Text(
-                    role.description,
-                    style: GoogleFonts.plusJakartaSans(fontSize: 12, color: AppColors.textSecondary),
-                  ),
+                  Text(role.displayName,
+                      style: AppTextStyles.title(context.clrInk)),
+                  Text(role.description,
+                      style: AppTextStyles.bodySmall(context.clrInk3)),
                 ],
               ),
             ),
@@ -143,124 +142,159 @@ class _GroupMembersManagementScreenState
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-        title: Text('Remove Member', style: GoogleFonts.outfit(fontWeight: FontWeight.bold)),
-        content: Text('Are you sure you want to exclude $userName from this community?',
-            style: GoogleFonts.plusJakartaSans(color: AppColors.textSecondary)),
+        backgroundColor: context.clrPaper,
+        surfaceTintColor: context.clrPaper,
+        shape: RoundedRectangleBorder(borderRadius: AppRadii.hero),
+        title: Text('Remove Member',
+            style: AppTextStyles.headline(context.clrInk)),
+        content: Text(
+          'Are you sure you want to exclude $userName from this community?',
+          style: AppTextStyles.bodyMedium(context.clrInk3),
+        ),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text('Cancel', style: GoogleFonts.plusJakartaSans(color: AppColors.textSecondary)),
-          ),
-          AppButton(
-            text: 'Exclude',
-            backgroundColor: AppColors.error,
-            isFullWidth: false,
-            onPressed: () => Navigator.pop(context, true),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+                AppSpacing.s4, 0, AppSpacing.s4, AppSpacing.s3),
+            child: Row(
+              children: [
+                Expanded(
+                  child: GamButton(
+                    'Cancel',
+                    variant: GamButtonStyle.secondary,
+                    fullWidth: true,
+                    onPressed: () => Navigator.pop(context, false),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.s3),
+                Expanded(
+                  child: GamButton(
+                    'Exclude',
+                    variant: GamButtonStyle.destructive,
+                    fullWidth: true,
+                    onPressed: () => Navigator.pop(context, true),
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
       ),
     );
-
     if (confirmed != true) return;
-
     try {
-      await _groupService.removeUserFromGroup(groupId: widget.group.id, userId: userId);
-
+      await _groupService.removeUserFromGroup(
+          groupId: widget.group.id, userId: userId);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Member successfully removed'), backgroundColor: Colors.black87),
+        const SnackBar(
+            content: Text('Member successfully removed'),
+            backgroundColor: Colors.black87),
       );
       _loadMembers();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Removal failed: $e'), backgroundColor: AppColors.error),
-      );
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text('Removal failed: $e'),
+        backgroundColor: AppColors.error,
+      ));
     }
   }
 
   Future<void> _addMembers() async {
     final availableUsers = await _userService.getApprovedUsers();
-    final currentMemberIds = _members.map((m) => m['user_id'] as String).toSet();
-    final usersToAdd = availableUsers.where((u) => !currentMemberIds.contains(u.id)).toList();
-
+    final currentMemberIds =
+        _members.map((m) => m['user_id'] as String).toSet();
+    final usersToAdd = availableUsers
+        .where((u) => !currentMemberIds.contains(u.id))
+        .toList();
     if (!mounted) return;
-
     final selectedUsers = await showDialog<List<UserModel>>(
       context: context,
       builder: (context) => _AddMembersDialog(users: usersToAdd),
     );
-
     if (selectedUsers == null || selectedUsers.isEmpty) return;
-
     try {
       await _groupService.addMembersToGroup(
         groupId: widget.group.id,
         userIds: selectedUsers.map((u) => u.id).toList(),
       );
-
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Successfully onboarded ${selectedUsers.length} member(s)'),
-          backgroundColor: AppColors.success,
-        ),
-      );
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content:
+            Text('Successfully onboarded ${selectedUsers.length} member(s)'),
+        backgroundColor: AppColors.mehndi,
+      ));
       _loadMembers();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Onboarding failed: $e'), backgroundColor: AppColors.error),
-      );
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text('Onboarding failed: $e'),
+        backgroundColor: AppColors.error,
+      ));
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final authProvider = context.read<AuthProvider>();
-    final currentUserId = authProvider.currentUser?.id;
+    final currentUserId =
+        context.read<AuthProvider>().currentUser?.id;
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: context.clrParchment,
       appBar: AppBar(
-        title: Text(
-          'Community oversight',
-          style: GoogleFonts.outfit(fontWeight: FontWeight.bold),
-        ),
-        backgroundColor: Colors.white,
+        backgroundColor: context.clrParchment,
+        foregroundColor: context.clrInk,
         elevation: 0,
+        scrolledUnderElevation: 0,
         centerTitle: false,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
+          icon: Icon(Icons.arrow_back_ios_new_rounded,
+              size: 18, color: context.clrInk),
           onPressed: () => Navigator.pop(context),
         ),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text('સભ્ય', style: AppTextStyles.gujarati(AppColors.saffron600, size: 9).copyWith(fontWeight: FontWeight.w700, letterSpacing: 0.3)),
+            Text('Members', style: AppTextStyles.title(context.clrInk).copyWith(fontWeight: FontWeight.w700, fontSize: 17)),
+          ],
+        ),
+        bottom: PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1, color: context.clrBorder),
+        ),
         actions: [
+              const GamThemeToggle(),
           if (widget.group.visibility == 'limited')
             Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: IconButton(
-                icon: Container(
-                  padding: const EdgeInsets.all(6),
-                  decoration: BoxDecoration(color: AppColors.primary.withAlpha(20), shape: BoxShape.circle),
-                  child: const Icon(Icons.person_add_rounded, color: AppColors.primary, size: 24),
-                ),
+              padding: const EdgeInsets.only(right: AppSpacing.s4),
+              child: GamButton(
+                'Add',
+                variant: GamButtonStyle.primary,
+                size: GamButtonSize.small,
+                icon: Icons.person_add_rounded,
                 onPressed: _addMembers,
-                tooltip: 'Enlist Members',
               ),
             ),
         ],
       ),
       body: _isLoading
-          ? Center(child: AppLoading.circular())
+          ? const Center(
+              child:
+                  CircularProgressIndicator(color: AppColors.primary))
           : RefreshIndicator(
               color: AppColors.primary,
-              backgroundColor: Colors.white,
+              backgroundColor: context.clrPaper,
               onRefresh: _loadMembers,
               child: ListView.builder(
                 physics: const BouncingScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
+                padding: EdgeInsets.fromLTRB(
+                  Responsive.horizontalPadding(context),
+                  AppSpacing.s3,
+                  Responsive.horizontalPadding(context),
+                  AppSpacing.s10,
+                ),
                 itemCount: _members.length,
                 itemBuilder: (context, index) {
                   final member = _members[index];
@@ -269,85 +303,74 @@ class _GroupMembersManagementScreenState
                   final userId = member['user_id'] as String;
                   final isCurrentUser = userId == currentUserId;
 
-                  return Container(
-                    margin: const EdgeInsets.only(bottom: 12),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: AppColors.border.withAlpha(40)),
-                      boxShadow: [
-                        BoxShadow(color: Colors.black.withAlpha(4), blurRadius: 10, offset: const Offset(0, 4)),
-                      ],
-                    ),
-                    child: ListTile(
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                      leading: Container(
-                        width: 48,
-                        height: 48,
-                        decoration: BoxDecoration(
-                          color: AppColors.primary.withAlpha(15),
-                          shape: BoxShape.circle,
-                        ),
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(24),
-                          child: user['profile_image_url'] != null
-                              ? Image.network(user['profile_image_url'], fit: BoxFit.cover)
-                              : Center(
-                                  child: Text(
-                                    (user['full_name'] ?? user['email'])[0].toUpperCase(),
-                                    style: GoogleFonts.outfit(
-                                      color: AppColors.primary,
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 18,
-                                    ),
-                                  ),
-                                ),
-                        ),
-                      ),
-                      title: Text(
-                        user['full_name'] ?? 'Community Member',
-                        style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 16),
-                      ),
-                      subtitle: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                  return Padding(
+                    padding:
+                        const EdgeInsets.only(bottom: AppSpacing.s2),
+                    child: GamCard(
+                      surface: GamSurface.paper,
+                      elevation: 1,
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.s4,
+                          vertical: AppSpacing.s3),
+                      child: Row(
                         children: [
-                          Text(user['email'], style: GoogleFonts.plusJakartaSans(fontSize: 12)),
-                          const SizedBox(height: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: _getRoleColor(role).withAlpha(20),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Text(
-                              _getRoleLabel(role).toUpperCase(),
-                              style: GoogleFonts.outfit(
-                                fontSize: 9,
-                                fontWeight: FontWeight.w900,
-                                color: _getRoleColor(role),
-                                letterSpacing: 0.8,
-                              ),
+                          GamAvatar(
+                            name: user['full_name'] ??
+                                user['email'] ??
+                                'User',
+                            imageUrl:
+                                user['profile_image_url'] as String?,
+                            size: 44,
+                            hue: 30,
+                          ),
+                          const SizedBox(width: AppSpacing.s3),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment:
+                                  CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  user['full_name'] ??
+                                      'Community Member',
+                                  style:
+                                      AppTextStyles.title(context.clrInk),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  user['email'] ?? '',
+                                  style: AppTextStyles.bodySmall(
+                                      context.clrInk3),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                const SizedBox(height: 4),
+                                GamChip(
+                                  _getRoleLabel(role),
+                                  tone: _getRoleTone(role),
+                                  compact: true,
+                                ),
+                              ],
                             ),
                           ),
-                        ],
-                      ),
-                      trailing: isCurrentUser
-                          ? Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                              decoration: BoxDecoration(
-                                color: AppColors.background,
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                              child: Text('YOU', style: GoogleFonts.outfit(fontSize: 10, fontWeight: FontWeight.bold, color: AppColors.textMuted)),
-                            )
-                          : PopupMenuButton<String>(
-                              icon: const Icon(Icons.more_vert_rounded, color: AppColors.textMuted),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                          if (isCurrentUser)
+                            const GamChip('YOU',
+                                tone: GamChipTone.neutral,
+                                compact: true)
+                          else
+                            PopupMenuButton<String>(
+                              icon: Icon(Icons.more_vert_rounded,
+                                  color: context.clrInk4, size: 20),
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: AppRadii.cardLarge),
+                              color: context.clrPaper,
                               onSelected: (action) {
                                 if (action == 'change_role') {
                                   _changeRole(userId, role);
                                 } else if (action == 'remove') {
-                                  _removeMember(userId, user['full_name'] ?? user['email']);
+                                  _removeMember(
+                                      userId,
+                                      user['full_name'] ??
+                                          user['email']);
                                 }
                               },
                               itemBuilder: (context) => [
@@ -355,9 +378,16 @@ class _GroupMembersManagementScreenState
                                   value: 'change_role',
                                   child: Row(
                                     children: [
-                                      const Icon(Icons.shield_outlined, size: 20),
-                                      const SizedBox(width: 12),
-                                      Text('Reassign Role', style: GoogleFonts.plusJakartaSans(fontSize: 14)),
+                                      Icon(
+                                          Icons.shield_outlined,
+                                          size: 18,
+                                          color: context.clrInk3),
+                                      const SizedBox(
+                                          width: AppSpacing.s3),
+                                      Text('Reassign Role',
+                                          style:
+                                              AppTextStyles.bodyMedium(
+                                                  context.clrInk)),
                                     ],
                                   ),
                                 ),
@@ -365,30 +395,42 @@ class _GroupMembersManagementScreenState
                                   value: 'remove',
                                   child: Row(
                                     children: [
-                                      const Icon(Icons.person_remove_outlined, size: 20, color: AppColors.error),
-                                      const SizedBox(width: 12),
-                                      Text('Exclude Member', style: GoogleFonts.plusJakartaSans(fontSize: 14, color: AppColors.error)),
+                                      const Icon(
+                                          Icons.person_remove_outlined,
+                                          size: 18,
+                                          color: AppColors.error),
+                                      const SizedBox(
+                                          width: AppSpacing.s3),
+                                      Text('Exclude Member',
+                                          style:
+                                              AppTextStyles.bodyMedium(
+                                                  AppColors.error)),
                                     ],
                                   ),
                                 ),
                               ],
                             ),
+                        ],
+                      ),
                     ),
-                  ).animate().fadeIn(delay: (index * 50).ms).slideX(begin: 0.05, end: 0);
+                  )
+                      .animate()
+                      .fadeIn(delay: (index * 40).ms)
+                      .slideX(begin: 0.04, end: 0);
                 },
               ),
             ),
     );
   }
 
-  Color _getRoleColor(String role) {
+  GamChipTone _getRoleTone(String role) {
     switch (role) {
       case 'admin':
-        return Colors.blueAccent;
+        return GamChipTone.saffron;
       case 'restricted':
-        return Colors.orangeAccent;
+        return GamChipTone.haldi;
       default:
-        return AppColors.textSecondary;
+        return GamChipTone.neutral;
     }
   }
 
@@ -399,14 +441,15 @@ class _GroupMembersManagementScreenState
       case 'restricted':
         return 'Restricted';
       default:
-        return 'Standard Member';
+        return 'Member';
     }
   }
 }
 
+// ─── Add Members Dialog ───────────────────────────────────────────────────────
+
 class _AddMembersDialog extends StatefulWidget {
   final List<UserModel> users;
-
   const _AddMembersDialog({required this.users});
 
   @override
@@ -449,31 +492,36 @@ class _AddMembersDialogState extends State<_AddMembersDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      backgroundColor: Colors.white,
-      surfaceTintColor: Colors.white,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-      title: Text('Onboard Members', style: GoogleFonts.outfit(fontWeight: FontWeight.bold)),
+      backgroundColor: context.clrPaper,
+      surfaceTintColor: context.clrPaper,
+      shape: RoundedRectangleBorder(borderRadius: AppRadii.hero),
+      title: Text('Onboard Members',
+          style: AppTextStyles.headline(context.clrInk)),
       content: SizedBox(
         width: double.maxFinite,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            AppTextField(
-              label: 'Search Catalog',
+            GamInput(
+              label: 'Search',
               controller: _searchController,
-              hint: 'Search by name or email...',
+              hint: 'Search by name or email…',
               prefixIcon: Icons.search_rounded,
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: AppSpacing.s4),
             Flexible(
               child: _filteredUsers.isEmpty
                   ? Center(
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 40),
+                        padding: const EdgeInsets.symmetric(
+                            vertical: AppSpacing.s10),
                         child: Text(
-                          _searchController.text.isEmpty ? 'All approved users are already enlisted.' : 'No matching users discovered.',
+                          _searchController.text.isEmpty
+                              ? 'All approved users are already enlisted.'
+                              : 'No matching users found.',
                           textAlign: TextAlign.center,
-                          style: GoogleFonts.plusJakartaSans(color: AppColors.textMuted),
+                          style:
+                              AppTextStyles.bodyMedium(context.clrInk4),
                         ),
                       ),
                     )
@@ -485,22 +533,17 @@ class _AddMembersDialogState extends State<_AddMembersDialog> {
                         final isSelected = _selectedUsers.contains(user);
                         return CheckboxListTile(
                           activeColor: AppColors.primary,
-                          checkboxShape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-                          title: Text(
-                            user.fullName ?? user.email,
-                            style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 14),
-                          ),
-                          subtitle: Text(user.email, style: GoogleFonts.plusJakartaSans(fontSize: 11)),
-                          secondary: Container(
-                            width: 36,
-                            height: 36,
-                            decoration: BoxDecoration(color: AppColors.primary.withAlpha(15), shape: BoxShape.circle),
-                            child: Center(
-                              child: Text(
-                                (user.fullName ?? user.email)[0].toUpperCase(),
-                                style: GoogleFonts.outfit(color: AppColors.primary, fontWeight: FontWeight.bold, fontSize: 14),
-                              ),
-                            ),
+                          checkboxShape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(5)),
+                          title: Text(user.fullName ?? user.email,
+                              style: AppTextStyles.title(context.clrInk)),
+                          subtitle: Text(user.email,
+                              style: AppTextStyles.bodySmall(
+                                  context.clrInk3)),
+                          secondary: GamAvatar(
+                            name: user.fullName ?? user.email,
+                            size: 36,
+                            hue: 30,
                           ),
                           value: isSelected,
                           onChanged: (checked) {
@@ -521,26 +564,34 @@ class _AddMembersDialogState extends State<_AddMembersDialog> {
       ),
       actions: [
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          padding: const EdgeInsets.fromLTRB(
+              AppSpacing.s4, 0, AppSpacing.s4, AppSpacing.s3),
           child: Row(
             children: [
               Expanded(
-                child: TextButton(
+                child: GamButton(
+                  'Cancel',
+                  variant: GamButtonStyle.secondary,
+                  fullWidth: true,
                   onPressed: () => Navigator.pop(context),
-                  child: Text('Cancel', style: GoogleFonts.plusJakartaSans(color: AppColors.textSecondary)),
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: AppSpacing.s3),
               Expanded(
-                child: AppButton(
-                  text: 'Add (${_selectedUsers.length})',
-                  onPressed: _selectedUsers.isEmpty ? null : () => Navigator.pop(context, _selectedUsers.toList()),
+                child: GamButton(
+                  'Add (${_selectedUsers.length})',
+                  variant: GamButtonStyle.primary,
+                  fullWidth: true,
+                  onPressed: _selectedUsers.isEmpty
+                      ? null
+                      : () =>
+                          Navigator.pop(context, _selectedUsers.toList()),
                 ),
               ),
             ],
           ),
         ),
       ],
-    ).animate().scale(duration: 400.ms, curve: Curves.easeOutBack);
+    ).animate().scale(duration: 350.ms, curve: Curves.easeOutBack);
   }
 }

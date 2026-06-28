@@ -101,6 +101,56 @@ class MessageService {
     }
   }
 
+  /// Send a system message to one group (no permission gate — SECURITY DEFINER RPC)
+  Future<void> sendSystemMessage({
+    required String groupId,
+    required String content,
+  }) async {
+    try {
+      await _client.rpc('send_system_message_rpc', params: {
+        'p_group_id': groupId,
+        'p_content': content,
+      });
+    } catch (e) {
+      // Silently swallow; system messages are best-effort
+    }
+  }
+
+  /// Broadcast a system message to every group the user belongs to
+  Future<void> broadcastSystemMessageToUserGroups({
+    required String userId,
+    required String content,
+  }) async {
+    try {
+      final rows = await _client
+          .from('group_members')
+          .select('group_id')
+          .eq('user_id', userId);
+
+      for (final row in rows as List) {
+        await sendSystemMessage(
+          groupId: row['group_id'] as String,
+          content: content,
+        );
+      }
+    } catch (_) {}
+  }
+
+  /// Fetch a single message by ID (used for reaction sync)
+  Future<MessageModel?> getMessageById(String messageId) async {
+    try {
+      final data = await _client
+          .from('messages')
+          .select(_messageSelect)
+          .eq('id', messageId)
+          .maybeSingle();
+
+      return data != null ? MessageModel.fromJson(data) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Get messages for a group (paginated)
   Future<List<MessageModel>> getGroupMessages({
     required String groupId,

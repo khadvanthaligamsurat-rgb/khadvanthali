@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../../models/advertisement_model.dart';
 import '../../models/comment_model.dart';
 import '../../providers/advertisement_provider.dart';
 import '../../config/app_colors.dart';
+import '../../config/app_spacing.dart';
+import '../../config/app_text_styles.dart';
+import '../../utils/responsive.dart';
 import '../../widgets/advertisement_card.dart';
+import '../../widgets/aangan/aangan.dart';
 
 class AdvertisementDetailsScreen extends StatefulWidget {
   final AdvertisementModel ad;
@@ -13,14 +16,15 @@ class AdvertisementDetailsScreen extends StatefulWidget {
   const AdvertisementDetailsScreen({super.key, required this.ad});
 
   @override
-  State<AdvertisementDetailsScreen> createState() => _AdvertisementDetailsScreenState();
+  State<AdvertisementDetailsScreen> createState() =>
+      _AdvertisementDetailsScreenState();
 }
 
-class _AdvertisementDetailsScreenState extends State<AdvertisementDetailsScreen> {
+class _AdvertisementDetailsScreenState
+    extends State<AdvertisementDetailsScreen> {
   final TextEditingController _commentController = TextEditingController();
   final FocusNode _commentFocusNode = FocusNode();
-  String? _replyToCommentId;
-  String? _replyToName;
+  CommentModel? _replyingTo;
 
   @override
   void initState() {
@@ -37,22 +41,6 @@ class _AdvertisementDetailsScreenState extends State<AdvertisementDetailsScreen>
     super.dispose();
   }
 
-  void _handleReply(CommentModel comment) {
-    setState(() {
-      _replyToCommentId = comment.id;
-      _replyToName = comment.userName ?? 'User';
-    });
-    _commentFocusNode.requestFocus();
-  }
-
-  void _cancelReply() {
-    setState(() {
-      _replyToCommentId = null;
-      _replyToName = null;
-    });
-    _commentFocusNode.unfocus();
-  }
-
   Future<void> _submitComment() async {
     final content = _commentController.text.trim();
     if (content.isEmpty) return;
@@ -61,122 +49,180 @@ class _AdvertisementDetailsScreenState extends State<AdvertisementDetailsScreen>
     final success = await adProvider.addComment(
       adId: widget.ad.id,
       content: content,
-      parentId: _replyToCommentId,
+      parentId: _replyingTo?.parentId ?? _replyingTo?.id,
     );
 
     if (success) {
       _commentController.clear();
-      _cancelReply();
+      _commentFocusNode.unfocus();
+      setState(() {
+        _replyingTo = null;
+      });
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      resizeToAvoidBottomInset: false,
+      backgroundColor: context.clrParchment,
       appBar: AppBar(
-        title: Text(
-          'Discussion',
-          style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 18),
-        ),
-        backgroundColor: Colors.white,
+        backgroundColor: context.clrParchment,
+        foregroundColor: context.clrInk,
         elevation: 0,
-        centerTitle: true,
+        scrolledUnderElevation: 0,
+        centerTitle: false,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20, color: AppColors.textPrimary),
+          icon: const Icon(
+            Icons.arrow_back_ios_new_rounded,
+            size: 20,
+            color: AppColors.saffron600,
+          ),
           onPressed: () => Navigator.pop(context),
         ),
-      ),
-      body: Column(
-        children: [
-          Expanded(
-            child: CustomScrollView(
-              slivers: [
-                SliverToBoxAdapter(
-                  child: AdvertisementCard(
-                    ad: widget.ad,
-                    index: 0,
-                    showActions: true,
-                  ),
-                ),
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
-                    child: Row(
-                      children: [
-                        Text(
-                          'Comments',
-                          style: GoogleFonts.outfit(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.textPrimary,
-                          ),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text('પોસ્ટ', style: AppTextStyles.gujarati(AppColors.saffron600, size: 9).copyWith(fontWeight: FontWeight.w700, letterSpacing: 0.3)),
+            Text('Post Details', style: AppTextStyles.title(context.clrInk).copyWith(fontWeight: FontWeight.w700, fontSize: 17)),
+          ],
+        ),
+        bottom: PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1, color: context.clrBorder),
+        ),
+      
+        actions: [const GamThemeToggle()],),
+      body: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: kFormContentWidth),
+          child: Column(
+            children: [
+              Expanded(
+                child: CustomScrollView(
+                  slivers: [
+                    SliverToBoxAdapter(
+                      child: Consumer<AdvertisementProvider>(
+                        builder: (context, provider, _) {
+                          final ad = provider.advertisements.firstWhere(
+                            (a) => a.id == widget.ad.id,
+                            orElse: () => provider.userAdvertisements.firstWhere(
+                              (a) => a.id == widget.ad.id,
+                              orElse: () => widget.ad,
+                            ),
+                          );
+                          return AdvertisementCard(
+                            ad: ad,
+                            index: 0,
+                            showActions: true,
+                            tapToOpen: false,
+                          );
+                        },
+                      ),
+                    ),
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                            AppSpacing.s4, AppSpacing.s3,
+                            AppSpacing.s4, AppSpacing.s2),
+                        child: Row(
+                          children: [
+                            Text(
+                              'Comments',
+                              style: AppTextStyles.title(context.clrInk),
+                            ),
+                            const SizedBox(width: AppSpacing.s2),
+                            Consumer<AdvertisementProvider>(
+                              builder: (context, provider, _) {
+                                final loaded = provider.getComments(widget.ad.id);
+                                final ad = provider.advertisements.firstWhere(
+                                  (a) => a.id == widget.ad.id,
+                                  orElse: () => provider.userAdvertisements.firstWhere(
+                                    (a) => a.id == widget.ad.id,
+                                    orElse: () => widget.ad,
+                                  ),
+                                );
+                                final count = loaded.isEmpty
+                                    ? ad.commentCount
+                                    : loaded.fold<int>(
+                                        0, (s, c) => s + 1 + c.replies.length);
+                                return GamChip(
+                                  count.toString(),
+                                  tone: GamChipTone.saffron,
+                                  compact: true,
+                                );
+                              },
+                            ),
+                          ],
                         ),
-                        const SizedBox(width: 8),
-                        Consumer<AdvertisementProvider>(
-                          builder: (context, provider, _) {
-                            return Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: AppColors.primary.withOpacity(0.1),
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: Text(
-                                widget.ad.commentCount.toString(),
-                                style: GoogleFonts.plusJakartaSans(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.bold,
-                                  color: AppColors.primary,
+                      ),
+                    ),
+                    Consumer<AdvertisementProvider>(
+                      builder: (context, adProvider, child) {
+                        final comments =
+                            adProvider.getComments(widget.ad.id);
+
+                        if (comments.isEmpty) {
+                          return SliverFillRemaining(
+                            hasScrollBody: false,
+                            child: Center(
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: AppSpacing.s10),
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Icon(
+                                      Icons.chat_bubble_outline_rounded,
+                                      size: 40,
+                                      color: context.clrBorder,
+                                    ),
+                                    const SizedBox(height: AppSpacing.s4),
+                                    Text(
+                                      'No comments yet.\nStart the conversation!',
+                                      textAlign: TextAlign.center,
+                                      style: AppTextStyles.bodyMedium(
+                                          context.clrInk4),
+                                    ),
+                                  ],
                                 ),
                               ),
-                            );
-                          },
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                Consumer<AdvertisementProvider>(
-                  builder: (context, adProvider, child) {
-                    final comments = adProvider.getComments(widget.ad.id);
-                    
-                    if (comments.isEmpty) {
-                      return SliverFillRemaining(
-                        hasScrollBody: false,
-                        child: Center(
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(Icons.chat_bubble_outline_rounded, size: 48, color: Colors.grey.shade200),
-                              const SizedBox(height: 16),
-                              Text(
-                                'No comments yet.\nStart the conversation!',
-                                textAlign: TextAlign.center,
-                                style: GoogleFonts.plusJakartaSans(color: Colors.grey.shade400),
-                              ),
-                            ],
-                          ),
-                        ),
-                      );
-                    }
+                            ),
+                          );
+                        }
 
-                    return SliverList(
-                      delegate: SliverChildBuilderDelegate(
-                        (context, index) => _CommentTile(
-                          comment: comments[index],
-                          onReply: () => _handleReply(comments[index]),
-                        ),
-                        childCount: comments.length,
-                      ),
-                    );
-                  },
+                        return SliverList(
+                          delegate: SliverChildBuilderDelegate(
+                            (context, index) => _CommentTile(
+                              comment: comments[index],
+                              onReplyTap: (parentComment) {
+                                setState(() {
+                                  _replyingTo = parentComment;
+                                });
+                                if (parentComment.parentId != null) {
+                                  _commentController.text = '@${parentComment.userName} ';
+                                } else {
+                                  _commentController.clear();
+                                }
+                                _commentFocusNode.requestFocus();
+                              },
+                            ),
+                            childCount: comments.length,
+                          ),
+                        );
+                      },
+                    ),
+                    const SliverPadding(
+                        padding: EdgeInsets.only(bottom: 100)),
+                  ],
                 ),
-                const SliverPadding(padding: EdgeInsets.only(bottom: 100)),
-              ],
-            ),
+              ),
+              _buildCommentInput(),
+            ],
           ),
-          _buildCommentInput(),
-        ],
+        ),
       ),
     );
   }
@@ -184,82 +230,76 @@ class _AdvertisementDetailsScreenState extends State<AdvertisementDetailsScreen>
   Widget _buildCommentInput() {
     return Container(
       padding: EdgeInsets.only(
-        bottom: MediaQuery.of(context).viewInsets.bottom + 16,
-        top: 12,
-        left: 16,
-        right: 16,
+        bottom: MediaQuery.of(context).viewInsets.bottom + AppSpacing.s4,
+        top: AppSpacing.s3,
+        left: AppSpacing.s4,
+        right: AppSpacing.s4,
       ),
       decoration: BoxDecoration(
-        color: Colors.white,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.05),
-            offset: const Offset(0, -5),
-            blurRadius: 10,
-          ),
-        ],
+        color: context.clrPaper,
+        border: Border(
+          top: BorderSide(color: context.clrBorder),
+        ),
+        boxShadow: AppShadows.level2,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (_replyToName != null)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              margin: const EdgeInsets.only(bottom: 8),
-              decoration: BoxDecoration(
-                color: Colors.grey.shade50,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Row(
-                children: [
-                  const Icon(Icons.reply_rounded, size: 16, color: AppColors.primary),
-                  const SizedBox(width: 8),
-                  Text(
-                    'Replying to $_replyToName',
-                    style: GoogleFonts.plusJakartaSans(fontSize: 12, color: Colors.grey.shade600),
-                  ),
-                  const Spacer(),
-                  IconButton(
-                    icon: const Icon(Icons.close_rounded, size: 16),
-                    onPressed: _cancelReply,
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(),
-                  ),
-                ],
-              ),
-            ),
+          if (_replyingTo != null) _buildReplyPreview(),
           Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Expanded(
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.s4),
                   decoration: BoxDecoration(
-                    color: Colors.grey.shade100,
-                    borderRadius: BorderRadius.circular(24),
+                    color: context.clrSand50,
+                    borderRadius:
+                        BorderRadius.circular(AppRadii.pill),
+                    border: Border.all(color: context.clrBorder),
                   ),
                   child: TextField(
                     controller: _commentController,
                     focusNode: _commentFocusNode,
                     decoration: InputDecoration(
-                      hintText: 'Share your thoughts...',
-                      hintStyle: GoogleFonts.plusJakartaSans(fontSize: 14, color: Colors.grey.shade400),
+                      hintText: 'Share your thoughts…',
+                      hintStyle:
+                          AppTextStyles.bodyMedium(context.clrInk4),
                       border: InputBorder.none,
+                      contentPadding: const EdgeInsets.symmetric(
+                          vertical: AppSpacing.s3),
                     ),
+                    style: AppTextStyles.bodyMedium(context.clrInk),
                     maxLines: null,
                     textCapitalization: TextCapitalization.sentences,
                   ),
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: AppSpacing.s3),
               Consumer<AdvertisementProvider>(
                 builder: (context, provider, _) {
-                  return FloatingActionButton.small(
-                    onPressed: provider.isActionLoading ? null : _submitComment,
-                    backgroundColor: AppColors.primary,
-                    elevation: 0,
-                    child: provider.isActionLoading
-                        ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                        : const Icon(Icons.send_rounded, color: Colors.white, size: 20),
+                  return GestureDetector(
+                    onTap:
+                        provider.isActionLoading ? null : _submitComment,
+                    child: Container(
+                      width: 40,
+                      height: 40,
+                      decoration: const BoxDecoration(
+                        color: AppColors.saffron500,
+                        shape: BoxShape.circle,
+                      ),
+                      alignment: Alignment.center,
+                      child: provider.isActionLoading
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                  color: Colors.white, strokeWidth: 2),
+                            )
+                          : const Icon(Icons.send_rounded,
+                              color: Colors.white, size: 18),
+                    ),
                   );
                 },
               ),
@@ -269,79 +309,122 @@ class _AdvertisementDetailsScreenState extends State<AdvertisementDetailsScreen>
       ),
     );
   }
+
+  Widget _buildReplyPreview() {
+    return Container(
+      padding: const EdgeInsets.only(bottom: AppSpacing.s3),
+      child: Row(
+        children: [
+          Container(
+            width: 3,
+            height: 28,
+            decoration: BoxDecoration(
+              color: AppColors.saffron500,
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+          const SizedBox(width: AppSpacing.s3),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Replying to ${_replyingTo!.userName ?? 'User'}',
+                  style: AppTextStyles.bodySmall(AppColors.saffron600).copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  _replyingTo!.content,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTextStyles.bodySmall(context.clrInk3),
+                ),
+              ],
+            ),
+          ),
+          IconButton(
+            icon: Icon(
+              Icons.close_rounded,
+              size: 18,
+              color: context.clrInk4,
+            ),
+            onPressed: () {
+              setState(() {
+                _replyingTo = null;
+                _commentController.clear();
+              });
+            },
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _CommentTile extends StatelessWidget {
   final CommentModel comment;
-  final VoidCallback onReply;
   final bool isReply;
+  final Function(CommentModel) onReplyTap;
 
   const _CommentTile({
     required this.comment,
-    required this.onReply,
     this.isReply = false,
+    required this.onReplyTap,
   });
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: EdgeInsets.fromLTRB(isReply ? 52 : 20, 16, 20, 0),
+      padding: EdgeInsets.fromLTRB(
+          isReply ? 52 : AppSpacing.s4, AppSpacing.s4,
+          AppSpacing.s4, 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              CircleAvatar(
-                radius: isReply ? 14 : 18,
-                backgroundColor: AppColors.primary.withOpacity(0.1),
-                backgroundImage: comment.userProfileImage != null ? NetworkImage(comment.userProfileImage!) : null,
-                child: comment.userProfileImage == null
-                    ? Text(
-                        (comment.userName ?? '?')[0].toUpperCase(),
-                        style: GoogleFonts.outfit(
-                          color: AppColors.primary,
-                          fontWeight: FontWeight.bold,
-                          fontSize: isReply ? 10 : 12,
-                        ),
-                      )
-                    : null,
+              GamAvatar(
+                name: comment.userName ?? '?',
+                imageUrl: comment.userProfileImage,
+                size: isReply ? 28 : 36,
+                hue: 30,
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: AppSpacing.s3),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Container(
-                      padding: const EdgeInsets.all(12),
+                      padding: const EdgeInsets.all(AppSpacing.s3),
                       decoration: BoxDecoration(
-                        color: Colors.grey.shade100,
+                        color: context.clrSand50,
                         borderRadius: BorderRadius.only(
-                          topRight: const Radius.circular(16),
-                          bottomLeft: const Radius.circular(16),
-                          bottomRight: const Radius.circular(16),
-                          topLeft: Radius.circular(isReply ? 4 : 4),
+                          topRight: const Radius.circular(AppRadii.r4),
+                          bottomLeft:
+                              const Radius.circular(AppRadii.r4),
+                          bottomRight:
+                              const Radius.circular(AppRadii.r4),
+                          topLeft: Radius.circular(
+                              isReply ? AppRadii.r1 : AppRadii.r1),
                         ),
+                        border: Border.all(color: context.clrBorder),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
                             comment.userName ?? 'User',
-                            style: GoogleFonts.outfit(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 13,
-                              color: AppColors.textPrimary,
-                            ),
+                            style:
+                                AppTextStyles.labelLarge(context.clrInk),
                           ),
                           const SizedBox(height: 4),
                           Text(
                             comment.content,
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 14,
-                              color: AppColors.textPrimary.withOpacity(0.8),
-                              height: 1.4,
-                            ),
+                            style: AppTextStyles.bodyMedium(
+                                context.clrInk2),
                           ),
                         ],
                       ),
@@ -351,17 +434,18 @@ class _CommentTile extends StatelessWidget {
                       children: [
                         Text(
                           _formatDate(comment.createdAt),
-                          style: GoogleFonts.plusJakartaSans(fontSize: 11, color: Colors.grey.shade500),
+                          style: AppTextStyles.bodySmall(context.clrInk4),
                         ),
-                        const SizedBox(width: 16),
+                        const SizedBox(width: AppSpacing.s2),
+                        Text('•', style: AppTextStyles.bodySmall(context.clrInk4)),
+                        const SizedBox(width: AppSpacing.s2),
                         GestureDetector(
-                          onTap: onReply,
+                          onTap: () => onReplyTap(comment),
                           child: Text(
                             'Reply',
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 12,
+                            style: AppTextStyles.labelMedium(AppColors.saffron600).copyWith(
                               fontWeight: FontWeight.bold,
-                              color: AppColors.primary,
+                              fontSize: 12,
                             ),
                           ),
                         ),
@@ -375,8 +459,8 @@ class _CommentTile extends StatelessWidget {
           if (comment.replies.isNotEmpty)
             ...comment.replies.map((reply) => _CommentTile(
                   comment: reply,
-                  onReply: onReply,
                   isReply: true,
+                  onReplyTap: onReplyTap,
                 )),
         ],
       ),

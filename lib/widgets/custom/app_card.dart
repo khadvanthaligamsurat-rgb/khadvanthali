@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../config/app_colors.dart';
+import '../../config/app_spacing.dart';
 
 class AppCard extends StatelessWidget {
   final Widget child;
@@ -27,19 +28,12 @@ class AppCard extends StatelessWidget {
       margin: margin ?? const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
       padding: padding ?? const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: color ?? AppColors.surface,
-        borderRadius: borderRadius ?? BorderRadius.circular(24),
+        color: color ?? context.clrPaper,
+        borderRadius: borderRadius ?? AppRadii.card,
         border: Border.fromBorderSide(
-          border ?? BorderSide(color: AppColors.border.withAlpha(127), width: 1),
+          border ?? BorderSide(color: context.clrBorder, width: 1),
         ),
-        boxShadow: boxShadow ??
-            [
-              BoxShadow(
-                color: AppColors.primary.withAlpha((0.04 * 255).toInt()),
-                blurRadius: 20,
-                offset: const Offset(0, 10),
-              ),
-            ],
+        boxShadow: boxShadow ?? AppShadows.level1,
       ),
       child: child,
     );

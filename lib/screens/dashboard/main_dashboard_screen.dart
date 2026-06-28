@@ -1,482 +1,564 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:flutter_animate/flutter_animate.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:go_router/go_router.dart';
 import '../../providers/auth_provider.dart';
+import '../../providers/app_build_provider.dart';
 import '../../utils/role_helper.dart';
+import '../../utils/responsive.dart';
 import '../../config/app_colors.dart';
-import '../family/family_management_screen.dart';
-import '../admin/approval_queue_screen.dart';
-import '../groups/groups_list_screen.dart';
-import '../advertisements/advertisement_feed_screen.dart';
-import 'profile_screen.dart';
+import '../../config/app_text_styles.dart';
+import '../../config/app_spacing.dart';
+import '../../widgets/aangan/aangan.dart';
+import '../../widgets/app_update_checker.dart';
+import 'package:gam/l10n/app_localizations.dart';
 
-class MainDashboardScreen extends StatelessWidget {
-  const MainDashboardScreen({super.key});
+// ─── Nav Destination ──────────────────────────────────────────────────────────
+
+class _Destination {
+  const _Destination({
+    required this.icon,
+    required this.selectedIcon,
+    required this.label,
+    required this.gujaratiLabel,
+    this.adminOnly = false,
+  });
+
+  final IconData icon;
+  final IconData selectedIcon;
+  final String label;
+  final String gujaratiLabel;
+  final bool adminOnly;
+}
+
+// ─── Main Shell ───────────────────────────────────────────────────────────────
+
+class MainDashboardScreen extends StatefulWidget {
+  final StatefulNavigationShell navigationShell;
+
+  const MainDashboardScreen({super.key, required this.navigationShell});
+
+  @override
+  State<MainDashboardScreen> createState() => _MainDashboardScreenState();
+}
+
+class _MainDashboardScreenState extends State<MainDashboardScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      context.read<AppBuildProvider>().checkForUpdate();
+    });
+  }
+
+  List<_Destination> _buildDestinations(dynamic user, AppLocalizations? l10n) {
+    return <_Destination>[
+      _Destination(
+        icon: Icons.home_outlined,
+        selectedIcon: Icons.home_rounded,
+        label: l10n?.home ?? 'Home',
+        gujaratiLabel: '',
+      ),
+      _Destination(
+        icon: Icons.emoji_events_outlined,
+        selectedIcon: Icons.emoji_events_rounded,
+        label: l10n?.results ?? 'Results',
+        gujaratiLabel: '',
+      ),
+      _Destination(
+        icon: Icons.groups_2_outlined,
+        selectedIcon: Icons.groups_2_rounded,
+        label: l10n?.groups ?? 'Groups',
+        gujaratiLabel: '',
+      ),
+      _Destination(
+        icon: Icons.campaign_outlined,
+        selectedIcon: Icons.campaign_rounded,
+        label: l10n?.posts ?? 'Posts',
+        gujaratiLabel: '',
+      ),
+      if (RoleHelper.canApproveUsers(user))
+        _Destination(
+          icon: Icons.admin_panel_settings_outlined,
+          selectedIcon: Icons.admin_panel_settings_rounded,
+          label: l10n?.admin ?? 'Admin',
+          gujaratiLabel: '',
+          adminOnly: true,
+        ),
+      _Destination(
+        icon: Icons.person_outline_rounded,
+        selectedIcon: Icons.person_rounded,
+        label: l10n?.profile ?? 'Profile',
+        gujaratiLabel: '',
+      ),
+    ];
+  }
+
+  void _onSelect(int index, bool isAdmin) {
+    int branchIndex = index;
+    if (!isAdmin && index >= 4) {
+      branchIndex = index + 1; // Map Profile to branch 5 since Admin branch (4) is hidden in UI
+    }
+    
+    if (widget.navigationShell.currentIndex == branchIndex) {
+      widget.navigationShell.goBranch(
+        branchIndex,
+        initialLocation: branchIndex == widget.navigationShell.currentIndex,
+      );
+    } else {
+      widget.navigationShell.goBranch(branchIndex);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    final authProvider = context.watch<AuthProvider>();
-    final user = authProvider.currentUser!;
+    final user = context.watch<AuthProvider>().currentUser;
+    if (user == null) return const SizedBox.shrink();
 
+    final l10n = AppLocalizations.of(context);
+    final destinations = _buildDestinations(user, l10n);
+    final isAdmin = RoleHelper.canApproveUsers(user);
+
+    int selectedIndex = widget.navigationShell.currentIndex;
+    if (!isAdmin && selectedIndex == 5) {
+      selectedIndex = 4; // Map branch 5 (Profile) back to UI index 4
+    }
+
+    return AppUpdateChecker(
+      child: LayoutBuilder(builder: (context, constraints) {
+        if (constraints.maxWidth >= kTabletBreakpoint) {
+          return _DesktopShell(
+            user: user,
+            destinations: destinations,
+            selectedIndex: selectedIndex,
+            onSelect: (idx) => _onSelect(idx, isAdmin),
+            navigationShell: widget.navigationShell,
+          );
+        }
+        if (constraints.maxWidth >= kMobileBreakpoint) {
+          return _TabletShell(
+            destinations: destinations,
+            selectedIndex: selectedIndex,
+            onSelect: (idx) => _onSelect(idx, isAdmin),
+            navigationShell: widget.navigationShell,
+          );
+        }
+        return _MobileShell(
+          destinations: destinations,
+          selectedIndex: selectedIndex,
+          onSelect: (idx) => _onSelect(idx, isAdmin),
+          navigationShell: widget.navigationShell,
+        );
+      }),
+    );
+  }
+}
+
+// ─── Mobile Shell ─────────────────────────────────────────────────────────────
+
+class _MobileShell extends StatelessWidget {
+  const _MobileShell({
+    required this.destinations,
+    required this.selectedIndex,
+    required this.onSelect,
+    required this.navigationShell,
+  });
+
+  final List<_Destination> destinations;
+  final int selectedIndex;
+  final ValueChanged<int> onSelect;
+  final Widget navigationShell;
+
+  @override
+  Widget build(BuildContext context) {
+    final isKeyboardVisible = MediaQuery.of(context).viewInsets.bottom > 0;
     return Scaffold(
-      backgroundColor: Colors.white,
-      body: CustomScrollView(
-        physics: const BouncingScrollPhysics(),
-        slivers: [
-          // Premium Header
-          SliverAppBar(
-            expandedHeight: 220.0,
-            floating: false,
-            pinned: true,
-            stretch: true,
-            backgroundColor: AppColors.primary,
-            elevation: 0,
-            leading: const SizedBox.shrink(),
-            flexibleSpace: FlexibleSpaceBar(
-              stretchModes: const [StretchMode.zoomBackground],
-              background: Stack(
-                children: [
-                  // Decorative Gradients
-                  Container(
-                    decoration: const BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [
-                          AppColors.primary,
-                          Color(0xFF1AA7AD), // Slightly lighter teal
-                        ],
-                      ),
-                    ),
-                  ),
-                  
-                  // Decorative Circles (Modernized)
-                  Positioned(
-                    top: -40,
-                    right: -40,
-                    child: Container(
-                      width: 200,
-                      height: 200,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: Colors.white.withAlpha(15),
-                      ),
-                    ),
-                  ),
-
-                  SafeArea(
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.all(3),
-                                decoration: BoxDecoration(
-                                  color: Colors.white.withAlpha(50),
-                                  shape: BoxShape.circle,
-                                ),
-                                child: CircleAvatar(
-                                  radius: 32,
-                                  backgroundColor: Colors.white,
-                                  child: Text(
-                                    user.email.substring(0, 1).toUpperCase(),
-                                    style: GoogleFonts.outfit(
-                                      color: AppColors.primary,
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 26,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 16),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      'Welcome back,',
-                                      style: GoogleFonts.plusJakartaSans(
-                                        color: Colors.white.withAlpha(180),
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.w500,
-                                      ),
-                                    ),
-                                    Text(
-                                      user.email.split('@')[0],
-                                      style: GoogleFonts.outfit(
-                                        color: Colors.white,
-                                        fontSize: 24,
-                                        fontWeight: FontWeight.bold,
-                                        letterSpacing: -0.5,
-                                      ),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              Container(
-                                decoration: BoxDecoration(
-                                  color: Colors.white.withAlpha(40),
-                                  borderRadius: BorderRadius.circular(16),
-                                ),
-                                child: IconButton(
-                                  onPressed: () => authProvider.signOut(),
-                                  icon: const Icon(
-                                    Icons.logout_rounded,
-                                    color: Colors.white,
-                                    size: 22,
-                                  ),
-                                  tooltip: 'Sign Out',
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 24),
-                          // Status Indicators in Header
-                          Row(
-                            children: [
-                              _buildHeaderChip(
-                                label: user.role.value.toUpperCase(),
-                                icon: RoleHelper.getRoleIcon(user.role),
-                              ),
-                              const SizedBox(width: 12),
-                              _buildHeaderChip(
-                                label: user.status.value.toUpperCase(),
-                                icon: Icons.verified_user_rounded,
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
+      backgroundColor: context.clrParchment,
+      body: navigationShell,
+      bottomNavigationBar: isKeyboardVisible
+          ? null
+          : Container(
+              decoration: BoxDecoration(
+                color: context.clrPaper,
+                border: Border(top: BorderSide(color: context.clrBorder, width: 1)),
+                boxShadow: AppShadows.level2,
+              ),
+              child: NavigationBar(
+                selectedIndex: selectedIndex,
+                onDestinationSelected: onSelect,
+                backgroundColor: context.clrPaper,
+                elevation: 0,
+                indicatorColor: AppColors.saffron50,
+                labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+                destinations: destinations.map((d) {
+                  final isAdmin = d.adminOnly;
+                  return NavigationDestination(
+                    icon: Icon(d.icon,
+                        color: isAdmin ? AppColors.saffron700.withValues(alpha: 0.55) : context.clrInk4),
+                    selectedIcon: Icon(d.selectedIcon,
+                        color: isAdmin ? AppColors.saffron700 : AppColors.saffron600),
+                    label: d.label,
+                  );
+                }).toList(),
               ),
             ),
-          ),
+    );
+  }
+}
 
-          SliverToBoxAdapter(
-            child: Container(
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.only(
-                  topLeft: Radius.circular(32),
-                  topRight: Radius.circular(32),
+// ─── Tablet Shell ─────────────────────────────────────────────────────────────
+
+class _TabletShell extends StatelessWidget {
+  const _TabletShell({
+    required this.destinations,
+    required this.selectedIndex,
+    required this.onSelect,
+    required this.navigationShell,
+  });
+
+  final List<_Destination> destinations;
+  final int selectedIndex;
+  final ValueChanged<int> onSelect;
+  final Widget navigationShell;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: context.clrParchment,
+      body: Row(
+        children: [
+          Container(
+            width: kNavRailWidth,
+            decoration: BoxDecoration(
+              color: context.clrCream,
+              border: Border(right: BorderSide(color: context.clrBorder, width: 1)),
+            ),
+            child: Column(
+              children: [
+                const SizedBox(height: 16),
+                GamLogo(size: 36, color: AppColors.saffron500),
+                const SizedBox(height: 12),
+                const GamDottedDivider(padding: EdgeInsets.symmetric(horizontal: 12, vertical: 4)),
+                Expanded(
+                  child: NavigationRail(
+                    selectedIndex: selectedIndex,
+                    onDestinationSelected: onSelect,
+                    backgroundColor: Colors.transparent,
+                    elevation: 0,
+                    minWidth: kNavRailWidth,
+                    indicatorColor: AppColors.saffron50,
+                    selectedIconTheme: const IconThemeData(color: AppColors.saffron600, size: 22),
+                    unselectedIconTheme: IconThemeData(color: context.clrInk3, size: 20),
+                    labelType: NavigationRailLabelType.none,
+                    destinations: destinations.map((d) => NavigationRailDestination(
+                      icon: Icon(d.icon),
+                      selectedIcon: Icon(d.selectedIcon),
+                      label: Text(d.label),
+                    )).toList(),
+                  ),
                 ),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(24, 32, 24, 0),
-                child: Column(
+              ],
+            ),
+          ),
+          Expanded(
+            child: ClipRect(
+              child: navigationShell,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ─── Desktop Shell ────────────────────────────────────────────────────────────
+
+class _DesktopShell extends StatelessWidget {
+  const _DesktopShell({
+    required this.user,
+    required this.destinations,
+    required this.selectedIndex,
+    required this.onSelect,
+    required this.navigationShell,
+  });
+
+  final dynamic user;
+  final List<_Destination> destinations;
+  final int selectedIndex;
+  final ValueChanged<int> onSelect;
+  final Widget navigationShell;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: context.clrParchment,
+      body: Row(
+        children: [
+          SizedBox(
+            width: kSidebarWidth,
+            child: _Sidebar(
+              user: user,
+              destinations: destinations,
+              selectedIndex: selectedIndex,
+              onSelect: onSelect,
+            ),
+          ),
+          Container(width: 1, color: context.clrBorder),
+          Expanded(
+            child: ClipRect(
+              child: navigationShell,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ─── Sidebar (Desktop) ────────────────────────────────────────────────────────
+
+class _Sidebar extends StatelessWidget {
+  const _Sidebar({
+    required this.user,
+    required this.destinations,
+    required this.selectedIndex,
+    required this.onSelect,
+  });
+
+  final dynamic user;
+  final List<_Destination> destinations;
+  final int selectedIndex;
+  final ValueChanged<int> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final coreItems  = destinations.where((d) => !d.adminOnly).toList();
+    final adminItems = destinations.where((d) => d.adminOnly).toList();
+
+    return Container(
+      color: context.clrCream,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Brand header with GamToran decoration
+          const GamToran(height: 18),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+            child: Row(
+              children: [
+                GamLogo(size: 38, color: AppColors.saffron500),
+                const SizedBox(width: 10),
+                Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      'Main Features',
-                      style: GoogleFonts.outfit(
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.textPrimary,
-                        letterSpacing: -0.5,
-                      ),
-                    ).animate().fadeIn(delay: 100.ms).slideX(begin: -0.1, end: 0),
-
-                    const SizedBox(height: 20),
+                    Text('GAM', style: AppTextStyles.title(context.clrInk).copyWith(
+                      fontWeight: FontWeight.w700, fontSize: 18,
+                    )),
+                    Text(AppLocalizations.of(context)?.community ?? 'Community', style: AppTextStyles.eyebrow(context.clrInk4)
+                        .copyWith(fontSize: 9, letterSpacing: 1.5)),
                   ],
                 ),
-              ),
+              ],
             ),
           ),
 
-          // Feature Cards List
-          SliverPadding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            sliver: SliverList(
-              delegate: SliverChildListDelegate([
-                if (RoleHelper.canApproveUsers(user))
-                  _buildFeatureCard(
-                    context: context,
-                    title: 'Approval Queue',
-                    subtitle: 'Manage user approval requests',
-                    icon: Icons.how_to_reg_rounded,
-                    color: Colors.orange,
-                    delay: 200.ms,
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) => const ApprovalQueueScreen(),
-                      ),
-                    ),
-                  ),
+          const GamDottedDivider(padding: EdgeInsets.symmetric(horizontal: 16, vertical: 0)),
+          const SizedBox(height: AppSpacing.s2),
 
-                if (user.isFamilyHead == true)
-                  _buildFeatureCard(
-                    context: context,
-                    title: 'Family Management',
-                    subtitle: 'Manage your family members and info',
-                    icon: Icons.family_restroom_rounded,
-                    color: Colors.indigo,
-                    delay: 300.ms,
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) => const FamilyManagementScreen(),
-                      ),
-                    ),
-                  ),
-
-                _buildFeatureCard(
-                  context: context,
-                  title: 'Community Groups',
-                  subtitle: 'Join and chat with community members',
-                  icon: Icons.groups_rounded,
-                  color: AppColors.primary,
-                  delay: 400.ms,
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => const GroupsListScreen(),
-                    ),
-                  ),
-                ),
-
-                _buildFeatureCard(
-                  context: context,
-                  title: 'Advertisements',
-                  subtitle: 'Latest news and announcements',
-                  icon: Icons.campaign_rounded,
-                  color: Colors.red,
-                  delay: 500.ms,
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => const AdvertisementFeedScreen(),
-                    ),
-                  ),
-                ),
-              ]),
-            ),
-          ),
-
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
-              child: Text(
-                'Quick Actions',
-                style: GoogleFonts.outfit(
-                  fontSize: 22,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.textPrimary,
-                  letterSpacing: -0.5,
-                ),
-              ).animate().fadeIn(delay: 600.ms),
-            ),
-          ),
-
-          // Quick Actions Grid
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(24, 0, 24, 40),
-            sliver: SliverGrid(
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                mainAxisSpacing: 16,
-                crossAxisSpacing: 16,
-                childAspectRatio: 1.2,
-              ),
-              delegate: SliverChildListDelegate([
-                _buildQuickAction(
-                  context: context,
-                  title: 'My Profile',
-                  icon: Icons.person_rounded,
-                  color: Colors.teal,
-                  delay: 700.ms,
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => const ProfileScreen(),
-                    ),
-                  ),
-                ),
-                _buildQuickAction(
-                  context: context,
-                  title: 'Settings',
-                  icon: Icons.settings_rounded,
-                  color: Colors.blueGrey,
-                  delay: 800.ms,
-                  onTap: () => ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Settings coming soon')),
-                  ),
-                ),
-              ]),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildHeaderChip({
-    required String label,
-    required IconData icon,
-  }) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: Colors.white.withAlpha(40),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 14, color: Colors.white),
-          const SizedBox(width: 6),
-          Text(
-            label,
-            style: GoogleFonts.plusJakartaSans(
-              fontSize: 11,
-              fontWeight: FontWeight.bold,
-              color: Colors.white,
-              letterSpacing: 0.5,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildFeatureCard({
-    required BuildContext context,
-    required String title,
-    required String subtitle,
-    required IconData icon,
-    required Color color,
-    required Duration delay,
-    required VoidCallback onTap,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
-      child: Container(
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: AppColors.border.withAlpha(40)),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withAlpha(5),
-              blurRadius: 10,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: onTap,
-            borderRadius: BorderRadius.circular(24),
-            child: Padding(
-              padding: const EdgeInsets.all(20),
+          // User card
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: GamCard(
+              surface: GamSurface.sand,
+              padding: AppSpacing.cardPaddingTight,
+              elevation: 0,
               child: Row(
                 children: [
-                  Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: color.withAlpha(15),
-                      borderRadius: BorderRadius.circular(18),
-                    ),
-                    child: Icon(icon, color: color, size: 26),
+                  GamAvatar(
+                    name: _displayName(user.email as String),
+                    imageUrl: user.profileImageUrl as String?,
+                    size: 34,
+                    hue: 30,
                   ),
-                  const SizedBox(width: 16),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          title,
-                          style: GoogleFonts.outfit(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.textPrimary,
-                          ),
+                          _displayName(user.email as String),
+                          style: AppTextStyles.labelLarge(context.clrInk),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
-                        const SizedBox(height: 4),
-                        Text(
-                          subtitle,
-                          style: GoogleFonts.plusJakartaSans(
-                            fontSize: 13,
-                            color: AppColors.textSecondary,
-                            height: 1.4,
-                          ),
-                        ),
+                        const SizedBox(height: 1),
+                        GamEyebrow(user.role.value as String, fontSize: 9),
                       ],
                     ),
-                  ),
-                  Icon(
-                    Icons.chevron_right_rounded,
-                    size: 24,
-                    color: AppColors.textMuted.withAlpha(100),
                   ),
                 ],
               ),
             ),
           ),
-        ),
-      ),
-    ).animate().fadeIn(delay: delay).slideY(begin: 0.1, end: 0);
-  }
 
-  Widget _buildQuickAction({
-    required BuildContext context,
-    required String title,
-    required IconData icon,
-    required Color color,
-    required Duration delay,
-    required VoidCallback onTap,
-  }) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: AppColors.border.withAlpha(40)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withAlpha(5),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
+          const SizedBox(height: AppSpacing.s3),
+          const GamDottedDivider(padding: EdgeInsets.symmetric(horizontal: 16, vertical: 0)),
+          const SizedBox(height: AppSpacing.s2),
+
+          // Navigation items
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              children: [
+                ...coreItems.map((dest) {
+                  final index = destinations.indexOf(dest);
+                  return _SidebarItem(
+                    icon: selectedIndex == index ? dest.selectedIcon : dest.icon,
+                    label: dest.label,
+                    gujaratiLabel: dest.gujaratiLabel,
+                    isSelected: selectedIndex == index,
+                    onTap: () => onSelect(index),
+                  );
+                }),
+                if (adminItems.isNotEmpty) ...[
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(8, 16, 8, 6),
+                    child: Row(
+                      children: [
+                        Expanded(child: Container(height: 1, color: context.clrBorder)),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          child: GamEyebrow(AppLocalizations.of(context)?.admin?.toUpperCase() ?? 'ADMIN', color: AppColors.saffron700, fontSize: 9),
+                        ),
+                        Expanded(child: Container(height: 1, color: context.clrBorder)),
+                      ],
+                    ),
+                  ),
+                  ...adminItems.map((dest) {
+                    final index = destinations.indexOf(dest);
+                    return _SidebarItem(
+                      icon: selectedIndex == index ? dest.selectedIcon : dest.icon,
+                      label: dest.label,
+                      gujaratiLabel: dest.gujaratiLabel,
+                      isSelected: selectedIndex == index,
+                      isAdmin: true,
+                      onTap: () => onSelect(index),
+                    );
+                  }),
+                ],
+              ],
+            ),
           ),
+
+          const GamDottedDivider(padding: EdgeInsets.symmetric(horizontal: 16, vertical: 0)),
+
+          // Sign out
+          Padding(
+            padding: const EdgeInsets.all(AppSpacing.s2),
+            child: _SidebarItem(
+              icon: Icons.logout_rounded,
+              label: AppLocalizations.of(context)?.signOut ?? 'Sign Out',
+              gujaratiLabel: '',
+              isSelected: false,
+              isDestructive: true,
+              onTap: () => context.read<AuthProvider>().signOut(),
+            ),
+          ),
+          const SizedBox(height: 8),
         ],
       ),
+    );
+  }
+
+  String _displayName(String email) {
+    final prefix = email.split('@')[0];
+    if (prefix.isEmpty) return 'Member';
+    return prefix[0].toUpperCase() + prefix.substring(1);
+  }
+}
+
+class _SidebarItem extends StatelessWidget {
+  const _SidebarItem({
+    required this.icon,
+    required this.label,
+    required this.gujaratiLabel,
+    required this.isSelected,
+    required this.onTap,
+    this.isDestructive = false,
+    this.isAdmin = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final String gujaratiLabel;
+  final bool isSelected;
+  final VoidCallback onTap;
+  final bool isDestructive;
+  final bool isAdmin;
+
+  @override
+  Widget build(BuildContext context) {
+    final Color activeColor = isDestructive
+        ? AppColors.error
+        : isAdmin
+            ? AppColors.saffron700
+            : AppColors.saffron600;
+    final Color idleColor = isDestructive
+        ? AppColors.error.withValues(alpha: 0.7)
+        : context.clrInk3;
+    final color = isSelected ? activeColor : idleColor;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 1),
       child: Material(
-        color: Colors.transparent,
+        color: isSelected
+            ? (isAdmin
+                ? AppColors.saffron100
+                : isDestructive
+                    ? AppColors.sindoorSoft
+                    : AppColors.saffron50)
+            : Colors.transparent,
+        borderRadius: AppRadii.card,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(24),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: color.withAlpha(15),
-                  shape: BoxShape.circle,
+          borderRadius: AppRadii.card,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+            child: Row(
+              children: [
+                Icon(icon, size: 18, color: color),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        label,
+                        style: AppTextStyles.labelLarge(color).copyWith(
+                          fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                          fontSize: 13,
+                        ),
+                      ),
+                      if (gujaratiLabel.isNotEmpty)
+                        Text(
+                          gujaratiLabel,
+                          style: AppTextStyles.gujarati(
+                            isSelected ? color.withValues(alpha: 0.8) : context.clrInk4,
+                            size: 10,
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
-                child: Icon(icon, color: color, size: 26),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                title,
-                style: GoogleFonts.outfit(
-                  fontSize: 15,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-            ],
+                if (isSelected)
+                  Container(
+                    width: 4, height: 4,
+                    decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+                  ),
+              ],
+            ),
           ),
         ),
-      ).animate().fadeIn(delay: delay).scale(begin: const Offset(0.95, 0.95)),
+      ),
     );
   }
 }

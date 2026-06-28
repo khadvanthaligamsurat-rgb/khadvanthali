@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../../config/app_colors.dart';
+import '../../config/app_text_styles.dart';
+import '../../config/app_spacing.dart';
 
 class AppTextField extends StatefulWidget {
   final String label;
@@ -58,24 +59,20 @@ class _AppTextFieldState extends State<AppTextField> {
           padding: const EdgeInsets.only(left: 4, bottom: 8),
           child: Text(
             widget.label,
-            style: GoogleFonts.plusJakartaSans(
-              color: AppColors.textPrimary,
-              fontWeight: FontWeight.w600,
-              fontSize: 14,
-            ),
+            style: AppTextStyles.eyebrow(context.clrInk3),
           ),
         ),
         Focus(
           onFocusChange: (focused) => setState(() => _isFocused = focused),
           child: Container(
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(18),
+              borderRadius: AppRadii.input,
               boxShadow: [
                 if (_isFocused)
                   BoxShadow(
-                    color: AppColors.primary.withAlpha(25),
-                    blurRadius: 10,
-                    offset: const Offset(0, 4),
+                    color: AppColors.saffron500.withValues(alpha: 0.12),
+                    blurRadius: 8,
+                    offset: const Offset(0, 3),
                   ),
               ],
             ),
@@ -90,14 +87,14 @@ class _AppTextFieldState extends State<AppTextField> {
               readOnly: widget.readOnly,
               onTap: widget.onTap,
               inputFormatters: widget.inputFormatters,
-              style: GoogleFonts.plusJakartaSans(
-                color: AppColors.textPrimary,
-                fontSize: 16,
-              ),
+              style: AppTextStyles.bodyLarge(context.clrInk),
               decoration: InputDecoration(
                 hintText: widget.hint,
+                hintStyle: AppTextStyles.bodyLarge(context.clrInk4),
                 prefixIcon: widget.prefixIcon != null
-                    ? Icon(widget.prefixIcon, color: _isFocused ? AppColors.primary : AppColors.textMuted)
+                    ? Icon(widget.prefixIcon,
+                        color: _isFocused ? AppColors.saffron500 : context.clrInk3,
+                        size: 20)
                     : null,
                 prefix: widget.prefix,
                 suffix: widget.suffix,
@@ -105,29 +102,30 @@ class _AppTextFieldState extends State<AppTextField> {
                     ? IconButton(
                         icon: Icon(
                           _obscureText ? Icons.visibility_off_outlined : Icons.visibility_outlined,
-                          color: AppColors.textMuted,
+                          color: context.clrInk3,
+                          size: 20,
                         ),
                         onPressed: () => setState(() => _obscureText = !_obscureText),
                       )
-                    : (widget.suffixIcon),
+                    : widget.suffixIcon,
                 filled: true,
-                fillColor: _isFocused ? AppColors.surface : AppColors.background.withAlpha(127),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+                fillColor: _isFocused ? context.clrPaper : context.clrSand50,
+                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
                 enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(18),
-                  borderSide: const BorderSide(color: AppColors.border, width: 1.5),
+                  borderRadius: AppRadii.input,
+                  borderSide: BorderSide(color: context.clrBorder, width: 1.5),
                 ),
                 focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(18),
-                  borderSide: const BorderSide(color: AppColors.primary, width: 2),
+                  borderRadius: AppRadii.input,
+                  borderSide: const BorderSide(color: AppColors.saffron500, width: 2),
                 ),
                 errorBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(18),
-                  borderSide: const BorderSide(color: AppColors.error, width: 1.5),
+                  borderRadius: AppRadii.input,
+                  borderSide: const BorderSide(color: AppColors.sindoor, width: 1.5),
                 ),
                 focusedErrorBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(18),
-                  borderSide: const BorderSide(color: AppColors.error, width: 2),
+                  borderRadius: AppRadii.input,
+                  borderSide: const BorderSide(color: AppColors.sindoor, width: 2),
                 ),
               ),
             ),

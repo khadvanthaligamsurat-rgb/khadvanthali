@@ -34,7 +34,47 @@ class StorageService {
       fileBytes: fileBytes,
       filePath: filePath,
       fileName: fileName,
-      folder: SupabaseConfig.currentUserId!,
+      folder: '${SupabaseConfig.currentUserId!}/images',
+    );
+  }
+
+  /// Upload chat video
+  Future<String> uploadChatVideo({
+    required Uint8List fileBytes,
+    required String fileName,
+  }) async {
+    return _uploadFile(
+      bucketName: AppConstants.chatImagesBucket,
+      fileBytes: fileBytes,
+      fileName: fileName,
+      folder: '${SupabaseConfig.currentUserId!}/videos',
+    );
+  }
+
+  /// Upload chat file / document
+  Future<String> uploadChatFile({
+    required Uint8List fileBytes,
+    required String fileName,
+  }) async {
+    return _uploadFile(
+      bucketName: AppConstants.chatImagesBucket,
+      fileBytes: fileBytes,
+      fileName: fileName,
+      folder: '${SupabaseConfig.currentUserId!}/files',
+    );
+  }
+
+  /// Upload group image
+  Future<String> uploadGroupImage({
+    required String groupId,
+    required Uint8List fileBytes,
+    required String fileName,
+  }) async {
+    return _uploadFile(
+      bucketName: AppConstants.profileImagesBucket,
+      fileBytes: fileBytes,
+      fileName: fileName,
+      folder: 'groups/$groupId',
     );
   }
 

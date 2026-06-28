@@ -10,21 +10,16 @@ class OneSignalService {
 
   /// Initialize OneSignal
   Future<void> initialize() async {
-    // Basic setup
-    OneSignal.Debug.setLogLevel(OSLogLevel.verbose);
-    
-    // Replace with your OneSignal App ID
-    OneSignal.initialize(AppConstants.oneSignalAppId);
+    if (kIsWeb) return;
 
-    // Request permission for notifications
-    // On web, this will show the browser's native permission prompt
-    if (!kIsWeb) {
-      await OneSignal.Notifications.requestPermission(true);
-    }
+    OneSignal.Debug.setLogLevel(OSLogLevel.verbose);
+    OneSignal.initialize(AppConstants.oneSignalAppId);
+    await OneSignal.Notifications.requestPermission(true);
   }
 
   /// Set external user ID (use Supabase User ID)
   Future<void> setExternalUserId(String userId) async {
+    if (kIsWeb) return;
     try {
       await OneSignal.login(userId);
     } catch (e) {
@@ -34,6 +29,7 @@ class OneSignalService {
 
   /// Remove external user ID on logout
   Future<void> removeExternalUserId() async {
+    if (kIsWeb) return;
     try {
       await OneSignal.logout();
     } catch (e) {
@@ -43,6 +39,7 @@ class OneSignalService {
 
   /// Add tags to user for targeted notifications
   Future<void> sendTags(Map<String, String> tags) async {
+    if (kIsWeb) return;
     try {
       await OneSignal.User.addTags(tags);
     } catch (e) {

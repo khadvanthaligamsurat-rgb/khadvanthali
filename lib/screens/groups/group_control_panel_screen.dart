@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:provider/provider.dart';
 import '../../services/group_service.dart';
 import '../../models/group_model.dart';
 import '../../config/app_colors.dart';
-import '../../widgets/custom/app_button.dart';
-import '../../widgets/custom/app_text_field.dart';
+import '../../config/app_spacing.dart';
+import '../../config/app_text_styles.dart';
+import '../../utils/responsive.dart';
+import '../../providers/file_upload_provider.dart';
+import '../../widgets/aangan/aangan.dart';
 import 'group_permissions_screen.dart';
 import 'group_members_management_screen.dart';
 
@@ -24,6 +28,7 @@ class _GroupControlPanelScreenState extends State<GroupControlPanelScreen> {
   final _nameController = TextEditingController();
   final _descriptionController = TextEditingController();
   late GroupModel _currentGroup;
+  bool _isUploadingImage = false;
 
   @override
   void initState() {
@@ -40,6 +45,50 @@ class _GroupControlPanelScreenState extends State<GroupControlPanelScreen> {
     super.dispose();
   }
 
+  Future<void> _pickGroupImage() async {
+    final picker = ImagePicker();
+    final XFile? image = await picker.pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 512,
+      maxHeight: 512,
+      imageQuality: 80,
+    );
+    if (image == null || !mounted) return;
+    final bytes = await image.readAsBytes();
+    if (!mounted) return;
+    final uploadProvider = context.read<FileUploadProvider>();
+    setState(() => _isUploadingImage = true);
+    try {
+      final url = await uploadProvider.uploadGroupImage(
+        groupId: _currentGroup.id,
+        fileBytes: bytes,
+        fileName: image.name,
+      );
+      if (url != null && mounted) {
+        await _groupService.updateGroup(_currentGroup.id, {'image_url': url});
+        await _reloadGroupData();
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: const Text('Group image updated'),
+            backgroundColor: AppColors.mehndi,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: AppRadii.card),
+          ));
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text('Failed to update image: $e'),
+          backgroundColor: AppColors.error,
+          behavior: SnackBarBehavior.floating,
+        ));
+      }
+    } finally {
+      if (mounted) setState(() => _isUploadingImage = false);
+    }
+  }
+
   Future<void> _updateGroupInfo() async {
     try {
       await _groupService.updateGroup(_currentGroup.id, {
@@ -48,27 +97,21 @@ class _GroupControlPanelScreenState extends State<GroupControlPanelScreen> {
             ? null
             : _descriptionController.text.trim(),
       });
-
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text('Community updated successfully'),
-          backgroundColor: AppColors.success,
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        ),
-      );
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: const Text('Community updated successfully'),
+        backgroundColor: AppColors.mehndi,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: AppRadii.card),
+      ));
       _reloadGroupData();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Update failed: $e'),
-          backgroundColor: AppColors.error,
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        ),
-      );
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text('Update failed: $e'),
+        backgroundColor: AppColors.error,
+        behavior: SnackBarBehavior.floating,
+      ));
     }
   }
 
@@ -76,9 +119,7 @@ class _GroupControlPanelScreenState extends State<GroupControlPanelScreen> {
     try {
       final updatedGroup = await _groupService.getGroupById(_currentGroup.id);
       if (updatedGroup != null && mounted) {
-        setState(() {
-          _currentGroup = updatedGroup;
-        });
+        setState(() => _currentGroup = updatedGroup);
       }
     } catch (e) {
       debugPrint('Error reloading group: $e');
@@ -89,39 +130,35 @@ class _GroupControlPanelScreenState extends State<GroupControlPanelScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: Colors.white,
-        surfaceTintColor: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-        title: Text(
-          'Delete Community',
-          style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 22, color: AppColors.error),
-        ),
+        backgroundColor: context.clrPaper,
+        surfaceTintColor: context.clrPaper,
+        shape: RoundedRectangleBorder(borderRadius: AppRadii.hero),
+        title: Text('Delete Community',
+            style: AppTextStyles.headline(AppColors.error)),
         content: Text(
-          'Are you absolutely sure? This will permanently remove all messages, members, and data for this community. This action cannot be undone.',
-          style: GoogleFonts.plusJakartaSans(fontSize: 14, color: AppColors.textSecondary, height: 1.5),
+          'Are you absolutely sure? This will permanently remove all messages, members, and data. This action cannot be undone.',
+          style: AppTextStyles.bodyMedium(context.clrInk3),
         ),
         actions: [
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            padding: const EdgeInsets.fromLTRB(
+                AppSpacing.s4, 0, AppSpacing.s4, AppSpacing.s3),
             child: Row(
               children: [
                 Expanded(
-                  child: TextButton(
+                  child: GamButton(
+                    'Cancel',
+                    variant: GamButtonStyle.secondary,
+                    fullWidth: true,
                     onPressed: () => Navigator.pop(context, false),
-                    child: Text(
-                      'Cancel',
-                      style: GoogleFonts.plusJakartaSans(
-                        color: AppColors.textSecondary,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
                   ),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: AppSpacing.s3),
                 Expanded(
-                  child: AppButton(
-                    text: 'Eliminate',
-                    backgroundColor: AppColors.error,
+                  child: GamButton(
+                    'Eliminate',
+                    variant: GamButtonStyle.destructive,
+                    fullWidth: true,
                     onPressed: () => Navigator.pop(context, true),
                   ),
                 ),
@@ -131,112 +168,162 @@ class _GroupControlPanelScreenState extends State<GroupControlPanelScreen> {
         ],
       ),
     );
-
     if (confirmed != true) return;
-
     try {
       await _groupService.deleteGroup(_currentGroup.id);
-
       if (!mounted) return;
-      Navigator.pop(context); // Close control panel
-      Navigator.pop(context); // Close group info
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text('Community eliminated successfully'),
-          backgroundColor: Colors.black87,
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        ),
-      );
+      Navigator.pop(context);
+      Navigator.pop(context);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: const Text('Community eliminated successfully'),
+        backgroundColor: context.clrInk,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: AppRadii.card),
+      ));
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Elimination failed: $e'),
-          backgroundColor: AppColors.error,
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text('Elimination failed: $e'),
+        backgroundColor: AppColors.error,
+        behavior: SnackBarBehavior.floating,
+      ));
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: context.clrParchment,
       appBar: AppBar(
-        title: Text(
-          'Guardian controls',
-          style: GoogleFonts.outfit(fontWeight: FontWeight.bold),
-        ),
-        backgroundColor: Colors.white,
+        backgroundColor: context.clrParchment,
+        foregroundColor: context.clrInk,
         elevation: 0,
+        scrolledUnderElevation: 0,
         centerTitle: false,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
+          icon: Icon(Icons.arrow_back_ios_new_rounded,
+              size: 18, color: context.clrInk),
           onPressed: () => Navigator.pop(context),
         ),
-      ),
-      body: ListView(
-        physics: const BouncingScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(24, 8, 24, 40),
-        children: [
-          _buildInfoSection(),
-          const SizedBox(height: 32),
-          _buildVisibilitySection(),
-          const SizedBox(height: 32),
-          _buildManagementSection(),
-          const SizedBox(height: 48),
-          _buildDangerZone(),
-        ],
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text('સંચાલન', style: AppTextStyles.gujarati(AppColors.saffron600, size: 9).copyWith(fontWeight: FontWeight.w700, letterSpacing: 0.3)),
+            Text('Control Panel', style: AppTextStyles.title(context.clrInk).copyWith(fontWeight: FontWeight.w700, fontSize: 17)),
+          ],
+        ),
+        bottom: PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1, color: context.clrBorder),
+        ),
+      
+        actions: [const GamThemeToggle()],),
+      body: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: kMaxContentWidth),
+          child: ListView(
+            physics: const BouncingScrollPhysics(),
+            padding: EdgeInsets.fromLTRB(
+              Responsive.horizontalPadding(context),
+              AppSpacing.s4,
+              Responsive.horizontalPadding(context),
+              AppSpacing.s10,
+            ),
+            children: [
+              _buildInfoSection(),
+              const SizedBox(height: AppSpacing.s8),
+              _buildVisibilitySection(),
+              const SizedBox(height: AppSpacing.s8),
+              _buildManagementSection(),
+              const SizedBox(height: AppSpacing.s12),
+              _buildDangerZone(),
+            ],
+          ),
+        ),
       ),
     );
-  }
-
-  Widget _buildSectionTitle(String title) {
-    return Text(
-      title,
-      style: GoogleFonts.outfit(
-        fontSize: 18,
-        fontWeight: FontWeight.bold,
-        color: AppColors.textPrimary,
-      ),
-    ).animate().fadeIn(duration: 400.ms).slideX(begin: -0.05, end: 0);
   }
 
   Widget _buildInfoSection() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _buildSectionTitle('Community Identity'),
-        const SizedBox(height: 16),
-        Container(
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: AppColors.border.withAlpha(40)),
-            boxShadow: [
-              BoxShadow(color: Colors.black.withAlpha(5), blurRadius: 15, offset: const Offset(0, 8)),
-            ],
-          ),
+        Text('Community Identity',
+            style: AppTextStyles.title(context.clrInk))
+            .animate()
+            .fadeIn(duration: 400.ms),
+        const SizedBox(height: AppSpacing.s3),
+        GamCard(
+          surface: GamSurface.paper,
+          elevation: 1,
           child: Column(
             children: [
-              AppTextField(
+              Center(
+                child: Stack(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(3),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                            color: AppColors.saffron200, width: 2),
+                      ),
+                      child: _isUploadingImage
+                          ? const SizedBox(
+                              width: 90,
+                              height: 90,
+                              child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: AppColors.primary),
+                            )
+                          : GamAvatar(
+                              name: _currentGroup.name,
+                              imageUrl: _currentGroup.imageUrl,
+                              size: 90,
+                              hue: 30,
+                            ),
+                    ),
+                    Positioned(
+                      bottom: 0,
+                      right: 0,
+                      child: GestureDetector(
+                        onTap: _isUploadingImage ? null : _pickGroupImage,
+                        child: Container(
+                          padding: const EdgeInsets.all(7),
+                          decoration: BoxDecoration(
+                            color: AppColors.primary,
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                                color: context.clrPaper, width: 2),
+                          ),
+                          child: const Icon(Icons.camera_alt_rounded,
+                              size: 14, color: Colors.white),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: AppSpacing.s5),
+              GamInput(
                 label: 'Community Name',
                 controller: _nameController,
                 hint: 'e.g. Global Leaders',
               ),
-              const SizedBox(height: 20),
-              AppTextField(
+              const SizedBox(height: AppSpacing.s4),
+              GamInput(
                 label: 'Description',
                 controller: _descriptionController,
-                hint: 'A place for everyone...',
+                hint: 'A place for everyone…',
                 maxLines: 4,
               ),
-              const SizedBox(height: 24),
-              AppButton(
-                text: 'Sync changes',
+              const SizedBox(height: AppSpacing.s6),
+              GamButton(
+                'Sync Changes',
+                variant: GamButtonStyle.primary,
+                fullWidth: true,
                 onPressed: _updateGroupInfo,
               ),
             ],
@@ -250,14 +337,15 @@ class _GroupControlPanelScreenState extends State<GroupControlPanelScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _buildSectionTitle('Visibility Preference'),
-        const SizedBox(height: 16),
-        Container(
-          decoration: BoxDecoration(
-            color: AppColors.background,
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: AppColors.border.withAlpha(30)),
-          ),
+        Text('Visibility Preference',
+            style: AppTextStyles.title(context.clrInk))
+            .animate()
+            .fadeIn(duration: 400.ms),
+        const SizedBox(height: AppSpacing.s3),
+        GamCard(
+          surface: GamSurface.paper,
+          elevation: 1,
+          padding: EdgeInsets.zero,
           child: Column(
             children: [
               _buildVisibilityOption(
@@ -265,18 +353,17 @@ class _GroupControlPanelScreenState extends State<GroupControlPanelScreen> {
                 'Anyone can find and join this community hub.',
                 'public',
                 Icons.public_rounded,
-                Colors.blueAccent,
+                AppColors.saffron600,
               ),
-              Padding(
-                padding: const EdgeInsets.only(left: 64),
-                child: Divider(height: 1, color: AppColors.border.withAlpha(30)),
-              ),
+              const GamDottedDivider(
+                  padding: EdgeInsets.symmetric(
+                      horizontal: AppSpacing.s4)),
               _buildVisibilityOption(
                 'Limited Circle',
                 'Only members with explicit invitations can enter.',
                 'limited',
                 Icons.lock_person_rounded,
-                Colors.indigoAccent,
+                AppColors.saffron700,
               ),
             ],
           ),
@@ -285,72 +372,78 @@ class _GroupControlPanelScreenState extends State<GroupControlPanelScreen> {
     );
   }
 
-  Widget _buildVisibilityOption(String title, String subtitle, String value, IconData icon, Color color) {
+  Widget _buildVisibilityOption(String title, String subtitle,
+      String value, IconData icon, Color color) {
+    final isSelected = _currentGroup.visibility == value;
     return InkWell(
       onTap: () async {
+        final messenger = ScaffoldMessenger.of(context);
         try {
-          await _groupService.updateGroupVisibility(_currentGroup.id, value);
-          if (mounted) {
-            await _reloadGroupData();
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text('Visibility set to ${value.toUpperCase()}'),
-                backgroundColor: AppColors.primary,
-                behavior: SnackBarBehavior.floating,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-              ),
-            );
-          }
+          await _groupService.updateGroupVisibility(
+              _currentGroup.id, value);
+          if (!mounted) return;
+          await _reloadGroupData();
+          messenger.showSnackBar(SnackBar(
+            content: Text('Visibility set to ${value.toUpperCase()}'),
+            backgroundColor: AppColors.primary,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: AppRadii.card),
+          ));
         } catch (e) {
-          if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text('Failed: $e'), backgroundColor: AppColors.error),
-            );
-          }
+          messenger.showSnackBar(SnackBar(
+            content: Text('Failed: $e'),
+            backgroundColor: AppColors.error,
+          ));
         }
       },
-      borderRadius: BorderRadius.circular(24),
+      borderRadius: AppRadii.card,
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(AppSpacing.s4),
         child: Row(
           children: [
             Container(
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: color.withAlpha(15),
-                borderRadius: BorderRadius.circular(14),
+                color: color.withValues(alpha: 0.1),
+                borderRadius: AppRadii.card,
               ),
-              child: Icon(icon, color: color, size: 22),
+              child: Icon(icon, color: color, size: 20),
             ),
-            const SizedBox(width: 16),
+            const SizedBox(width: AppSpacing.s4),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    title,
-                    style: GoogleFonts.outfit(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
+                  Text(title, style: AppTextStyles.title(context.clrInk)),
                   const SizedBox(height: 2),
-                  Text(
-                    subtitle,
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 12,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
+                  Text(subtitle,
+                      style: AppTextStyles.bodySmall(context.clrInk3)),
                 ],
               ),
             ),
-            Radio<String>(
-              value: value,
-              groupValue: _currentGroup.visibility,
-              activeColor: AppColors.primary,
-              onChanged: (v) {}, // Handled by InkWell
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              width: 20,
+              height: 20,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: isSelected ? AppColors.primary : context.clrBorder,
+                  width: 2,
+                ),
+              ),
+              child: isSelected
+                  ? Center(
+                      child: Container(
+                        width: 10,
+                        height: 10,
+                        decoration: const BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                    )
+                  : null,
             ),
           ],
         ),
@@ -362,30 +455,35 @@ class _GroupControlPanelScreenState extends State<GroupControlPanelScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _buildSectionTitle('Active Management'),
-        const SizedBox(height: 16),
+        Text('Active Management',
+            style: AppTextStyles.title(context.clrInk))
+            .animate()
+            .fadeIn(duration: 400.ms),
+        const SizedBox(height: AppSpacing.s3),
         _buildActionTile(
           'Security Permissions',
           'Control what content members can broadcast.',
           Icons.verified_user_rounded,
-          Colors.orangeAccent,
+          AppColors.haldi,
           () => Navigator.push(
             context,
             MaterialPageRoute(
-              builder: (context) => GroupPermissionsScreen(group: _currentGroup),
+              builder: (_) =>
+                  GroupPermissionsScreen(group: _currentGroup),
             ),
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: AppSpacing.s3),
         _buildActionTile(
           'Member Oversight',
           'Add, remove, or modify guardian roles.',
           Icons.people_alt_rounded,
-          Colors.tealAccent.shade700,
+          AppColors.saffron600,
           () => Navigator.push(
             context,
             MaterialPageRoute(
-              builder: (context) => GroupMembersManagementScreen(group: _currentGroup),
+              builder: (_) =>
+                  GroupMembersManagementScreen(group: _currentGroup),
             ),
           ),
         ),
@@ -393,58 +491,40 @@ class _GroupControlPanelScreenState extends State<GroupControlPanelScreen> {
     );
   }
 
-  Widget _buildActionTile(String title, String subtitle, IconData icon, Color color, VoidCallback onTap) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: AppColors.border.withAlpha(40)),
-        boxShadow: [
-          BoxShadow(color: Colors.black.withAlpha(5), blurRadius: 10, offset: const Offset(0, 4)),
-        ],
-      ),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(24),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: color.withAlpha(15),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Icon(icon, color: color, size: 22),
+  Widget _buildActionTile(String title, String subtitle, IconData icon,
+      Color color, VoidCallback onTap) {
+    return GamCard(
+      surface: GamSurface.paper,
+      elevation: 1,
+      padding: EdgeInsets.zero,
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.s4),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: 0.1),
+                borderRadius: AppRadii.card,
               ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: GoogleFonts.outfit(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      subtitle,
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 12,
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                  ],
-                ),
+              child: Icon(icon, color: color, size: 20),
+            ),
+            const SizedBox(width: AppSpacing.s4),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: AppTextStyles.title(context.clrInk)),
+                  const SizedBox(height: 2),
+                  Text(subtitle,
+                      style: AppTextStyles.bodySmall(context.clrInk3)),
+                ],
               ),
-              Icon(Icons.chevron_right_rounded, color: AppColors.textMuted.withAlpha(120)),
-            ],
-          ),
+            ),
+            Icon(Icons.chevron_right_rounded,
+                size: 18, color: context.clrInk4),
+          ],
         ),
       ),
     );
@@ -454,37 +534,33 @@ class _GroupControlPanelScreenState extends State<GroupControlPanelScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _buildSectionTitle('Safety Net'),
-        const SizedBox(height: 16),
-        Container(
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            color: AppColors.error.withAlpha(10),
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: AppColors.error.withAlpha(20)),
-          ),
+        Text('Danger Zone', style: AppTextStyles.title(AppColors.error))
+            .animate()
+            .fadeIn(delay: 300.ms),
+        const SizedBox(height: AppSpacing.s3),
+        GamCard(
+          surface: GamSurface.sand,
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Row(
                 children: [
-                  Icon(Icons.report_problem_rounded, color: AppColors.error, size: 20),
-                  const SizedBox(width: 12),
+                  const Icon(Icons.report_problem_rounded,
+                      color: AppColors.error, size: 18),
+                  const SizedBox(width: AppSpacing.s2),
                   Expanded(
                     child: Text(
-                      'Community elimination is non-reversible.',
-                      style: GoogleFonts.plusJakartaSans(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 14,
-                        color: AppColors.error,
-                      ),
+                      'Community deletion is permanent and cannot be undone.',
+                      style: AppTextStyles.bodySmall(AppColors.error),
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 20),
-              AppButton(
-                text: 'Erase community',
-                backgroundColor: AppColors.error,
+              const SizedBox(height: AppSpacing.s4),
+              GamButton(
+                'Erase Community',
+                variant: GamButtonStyle.destructive,
+                fullWidth: true,
                 onPressed: _deleteGroup,
               ),
             ],

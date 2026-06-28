@@ -2,7 +2,7 @@
 class MessageModel {
   final String id;
   final String groupId;
-  final String userId;
+  final String? userId;
   final String? content;
   final String? imageUrl;
   final DateTime createdAt;
@@ -24,7 +24,7 @@ class MessageModel {
   MessageModel({
     required this.id,
     required this.groupId,
-    required this.userId,
+    this.userId,
     this.content,
     this.imageUrl,
     required this.createdAt,
@@ -61,7 +61,7 @@ class MessageModel {
     return MessageModel(
       id: json['id'] as String,
       groupId: json['group_id'] as String,
-      userId: json['user_id'] as String,
+      userId: json['user_id'] as String?,
       content: json['content'] as String?,
       imageUrl: json['image_url'] as String?,
       createdAt: DateTime.parse(json['created_at'] as String),

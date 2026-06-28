@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 24" width="320" height="24" preserveAspectRatio="xMidYMid meet">
+  <line x1="0" y1="12" x2="140" y2="12" stroke="#D3C2A0" stroke-width="1"></line>
+  <line x1="180" y1="12" x2="320" y2="12" stroke="#D3C2A0" stroke-width="1"></line>
+  <g transform="translate(160 12)">
+    <path d="M-8 -6 Q-4 -10 0 -6 Q-4 -2 -8 -6 M8 6 Q4 10 0 6 Q4 2 8 6" fill="#E07A1B"></path>
+    <circle r="2.5" fill="#E07A1B"></circle>
+  </g>
+</svg>

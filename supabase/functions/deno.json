@@ -1,0 +1,16 @@
+{
+  "name": "gam-api",
+  "version": "1.0.0",
+  "tasks": {
+    "start": "deno run --allow-env index.ts",
+    "dev": "deno run --allow-env --watch index.ts"
+  },
+  "imports": {
+    "@supabase/supabase-js": "https://esm.sh/@supabase/supabase-js@2.76.0",
+    "@supabase/functions-js": "https://esm.sh/@supabase/functions-js@2.21.0",
+    "@supabase/realtime-js": "https://esm.sh/@supabase/realtime-js@2.10.0"
+  },
+  "compilerOptions": {
+    "lib": ["deno.window"]
+  }
+}

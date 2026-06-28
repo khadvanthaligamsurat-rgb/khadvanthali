@@ -1,19 +1,25 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 import 'package:flutter_animate/flutter_animate.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+import 'package:provider/provider.dart';
 import '../../providers/advertisement_provider.dart';
 import '../../config/app_colors.dart';
-import '../../widgets/custom/app_loading.dart';
+import '../../config/app_spacing.dart';
+import '../../config/app_text_styles.dart';
+import '../../utils/responsive.dart';
 import '../../widgets/advertisement_card.dart';
 import 'create_advertisement_screen.dart';
 import 'user_advertisements_screen.dart';
+import '../../widgets/aangan/aangan.dart';
 
 class AdvertisementFeedScreen extends StatefulWidget {
-  const AdvertisementFeedScreen({super.key});
+  const AdvertisementFeedScreen({super.key, this.embedded = false});
+
+  final bool embedded;
 
   @override
-  State<AdvertisementFeedScreen> createState() => _AdvertisementFeedScreenState();
+  State<AdvertisementFeedScreen> createState() =>
+      _AdvertisementFeedScreenState();
 }
 
 class _AdvertisementFeedScreenState extends State<AdvertisementFeedScreen> {
@@ -22,7 +28,7 @@ class _AdvertisementFeedScreenState extends State<AdvertisementFeedScreen> {
   @override
   void initState() {
     super.initState();
-    _loadAdvertisements();
+    _loadPosts();
     _scrollController.addListener(_onScroll);
   }
 
@@ -33,89 +39,119 @@ class _AdvertisementFeedScreenState extends State<AdvertisementFeedScreen> {
     super.dispose();
   }
 
-  Future<void> _loadAdvertisements() async {
-    final adProvider = context.read<AdvertisementProvider>();
-    await adProvider.loadAdvertisements();
+  Future<void> _loadPosts() async {
+    await context.read<AdvertisementProvider>().loadAdvertisements();
   }
 
   void _onScroll() {
-    if (_scrollController.position.pixels >= _scrollController.position.maxScrollExtent - 200) {
-      final adProvider = context.read<AdvertisementProvider>();
-      if (!adProvider.isLoadingMore) {
-        adProvider.loadMoreAdvertisements();
-      }
+    if (_scrollController.position.pixels >=
+        _scrollController.position.maxScrollExtent - 200) {
+      final prov = context.read<AdvertisementProvider>();
+      if (!prov.isLoadingMore) prov.loadMoreAdvertisements();
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: context.clrParchment,
       appBar: AppBar(
-        title: Text(
-          'Community Feed',
-          style: GoogleFonts.outfit(
-            fontWeight: FontWeight.bold,
-            color: AppColors.textPrimary,
-          ),
-        ),
-        backgroundColor: Colors.white,
+        backgroundColor: context.clrParchment,
+        foregroundColor: context.clrInk,
         elevation: 0,
+        scrolledUnderElevation: 0,
         centerTitle: false,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20, color: AppColors.textPrimary),
-          onPressed: () => Navigator.pop(context),
+        automaticallyImplyLeading: !widget.embedded,
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(
+              'સમુદાય',
+              style: AppTextStyles.gujarati(AppColors.saffron600, size: 9)
+                  .copyWith(fontWeight: FontWeight.w700, letterSpacing: 0.3),
+            ),
+            Text(
+              'Community Posts',
+              style: AppTextStyles.title(context.clrInk)
+                  .copyWith(fontWeight: FontWeight.w700, fontSize: 17),
+            ),
+          ],
+        ),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Divider(height: 1, color: context.clrBorder),
         ),
         actions: [
+          const GamThemeToggle(),
           IconButton(
+            tooltip: 'My Posts',
             icon: Container(
-              padding: const EdgeInsets.all(8),
+              padding: const EdgeInsets.all(7),
               decoration: BoxDecoration(
-                color: AppColors.primary.withAlpha(20),
+                color: dark ? AppColors.darkBorder : AppColors.saffron50,
                 shape: BoxShape.circle,
+                border: Border.all(
+                  color:
+                      dark ? AppColors.darkBorder : AppColors.saffron200,
+                ),
               ),
-              child: const Icon(Icons.person_outline_rounded, color: AppColors.primary, size: 20),
+              child: Icon(
+                Icons.person_outline_rounded,
+                color: dark ? AppColors.saffron400 : AppColors.saffron600,
+                size: 18,
+              ),
             ),
-            tooltip: 'My Advertisements',
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (context) => const UserAdvertisementsScreen()),
-              );
-            },
+            onPressed: () => Navigator.of(context, rootNavigator: true).push(
+              MaterialPageRoute(
+                  builder: (_) => const UserAdvertisementsScreen()),
+            ),
           ),
-          const SizedBox(width: 8),
         ],
       ),
       body: Consumer<AdvertisementProvider>(
-        builder: (context, adProvider, child) {
-          if (adProvider.isLoading && adProvider.advertisements.isEmpty) {
-            return _buildShimmerLoading();
+        builder: (context, prov, _) {
+          if (prov.isLoading && prov.advertisements.isEmpty) {
+            return _buildShimmer();
           }
+          if (prov.advertisements.isEmpty) return _buildEmpty();
 
-          if (adProvider.advertisements.isEmpty) {
-            return _buildEmptyState();
-          }
+          final isWide = Responsive.isTabletOrDesktop(context);
+          final hPad =
+              isWide ? Responsive.horizontalPadding(context) : 0.0;
 
           return RefreshIndicator(
-            color: AppColors.primary,
-            backgroundColor: Colors.white,
-            onRefresh: _loadAdvertisements,
+            color: AppColors.saffron500,
+            backgroundColor: context.clrPaper,
+            onRefresh: _loadPosts,
             child: ListView.builder(
               controller: _scrollController,
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              itemCount: adProvider.advertisements.length + (adProvider.isLoadingMore ? 1 : 0),
-              physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
-              itemBuilder: (context, index) {
-                if (index == adProvider.advertisements.length) {
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 32),
-                    child: Center(child: AppLoading.circular()),
+              padding: EdgeInsets.symmetric(
+                  vertical: AppSpacing.s3, horizontal: hPad),
+              physics: const BouncingScrollPhysics(
+                  parent: AlwaysScrollableScrollPhysics()),
+              itemCount: prov.advertisements.length +
+                  (prov.isLoadingMore ? 1 : 0),
+              itemBuilder: (context, i) {
+                if (i == prov.advertisements.length) {
+                  return const Padding(
+                    padding:
+                        EdgeInsets.symmetric(vertical: AppSpacing.s8),
+                    child: Center(
+                      child: CircularProgressIndicator(
+                          color: AppColors.saffron500, strokeWidth: 2),
+                    ),
                   );
                 }
-
-                final ad = adProvider.advertisements[index];
-                return AdvertisementCard(ad: ad, index: index);
+                final ad = prov.advertisements[i];
+                return isWide
+                    ? ContentConstraint(
+                        maxWidth: 680,
+                        child: AdvertisementCard(ad: ad, index: i),
+                      )
+                    : AdvertisementCard(ad: ad, index: i);
               },
             ),
           );
@@ -123,61 +159,43 @@ class _AdvertisementFeedScreenState extends State<AdvertisementFeedScreen> {
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () async {
-          await Navigator.push(
-            context,
-            MaterialPageRoute(builder: (context) => const CreateAdvertisementScreen()),
+          await Navigator.of(context, rootNavigator: true).push(
+            MaterialPageRoute(
+                builder: (_) => const CreateAdvertisementScreen()),
           );
-          _loadAdvertisements();
+          _loadPosts();
         },
-        backgroundColor: AppColors.primary,
-        elevation: 4,
-        highlightElevation: 2,
+        backgroundColor: AppColors.saffron500,
+        elevation: 3,
+        highlightElevation: 1,
         icon: const Icon(Icons.add_rounded, color: Colors.white),
-        label: Text(
-          'Post Ad',
-          style: GoogleFonts.outfit(fontWeight: FontWeight.bold, color: Colors.white),
-        ),
+        label: Text('New Post', style: AppTextStyles.labelLarge(Colors.white)),
       ).animate().scale(delay: 400.ms, curve: Curves.elasticOut),
     );
   }
 
-  Widget _buildEmptyState() {
+  Widget _buildEmpty() {
     return Center(
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 40),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s10),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Container(
-              padding: const EdgeInsets.all(32),
-              decoration: BoxDecoration(
-                color: AppColors.primary.withAlpha(15),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                Icons.campaign_outlined, 
-                size: 64, 
-                color: AppColors.primary.withAlpha(80),
-              ),
+            SvgPicture.asset(
+              'assets/svg/empty_rangoli.svg',
+              width: 120,
+              colorFilter: const ColorFilter.mode(
+                  AppColors.saffron200, BlendMode.srcIn),
             ).animate().scale(duration: 600.ms, curve: Curves.elasticOut),
-            const SizedBox(height: 32),
+            const SizedBox(height: AppSpacing.s6),
+            Text('No posts yet',
+                style: AppTextStyles.headline(context.clrInk),
+                textAlign: TextAlign.center),
+            const SizedBox(height: AppSpacing.s3),
             Text(
-              'No announcements yet',
-              style: GoogleFonts.outfit(
-                fontSize: 22, 
-                fontWeight: FontWeight.bold, 
-                color: AppColors.textPrimary,
-              ),
-            ),
-            const SizedBox(height: 12),
-            Text(
-              'Be the first to share something with the community!',
+              'Be the first to share something\nwith the community!',
               textAlign: TextAlign.center,
-              style: GoogleFonts.plusJakartaSans(
-                color: AppColors.textSecondary, 
-                fontSize: 15, 
-                height: 1.5,
-              ),
+              style: AppTextStyles.bodyMedium(context.clrInk3),
             ),
           ],
         ),
@@ -185,36 +203,14 @@ class _AdvertisementFeedScreenState extends State<AdvertisementFeedScreen> {
     ).animate().fadeIn();
   }
 
-  Widget _buildShimmerLoading() {
+  // Instagram-style shimmer — 3 full card skeletons
+  Widget _buildShimmer() {
     return ListView.builder(
-      padding: const EdgeInsets.all(20),
+      padding: EdgeInsets.zero,
       itemCount: 3,
-      itemBuilder: (context, index) => Container(
-        margin: const EdgeInsets.only(bottom: 32),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                const AppLoading(width: 44, height: 44, borderRadius: 22),
-                const SizedBox(width: 12),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: const [
-                    AppLoading(width: 140, height: 16, borderRadius: 4),
-                    SizedBox(height: 8),
-                    AppLoading(width: 80, height: 12, borderRadius: 4),
-                  ],
-                ),
-              ],
-            ),
-            const SizedBox(height: 20),
-            const AppLoading(width: double.infinity, height: 240, borderRadius: 24),
-            const SizedBox(height: 12),
-            const AppLoading(width: 200, height: 16, borderRadius: 4),
-          ],
-        ),
-      ).animate().fadeIn(delay: (index * 100).ms),
+      itemBuilder: (_, i) => AdvertisementCardShimmer()
+          .animate()
+          .fadeIn(delay: (i * 80).ms),
     );
   }
 }
